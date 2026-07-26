@@ -26,6 +26,12 @@ export class Outlet {
   pan: string | null;
 
   @Prop({ required: true, default: false })
+  isTaxRequired: boolean;
+
+  @Prop({ type: Number, default: 5 })
+  taxPercentage: number;
+
+  @Prop({ required: true, default: false })
   isDeleted: boolean;
 
   @Prop({

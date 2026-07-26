@@ -23,8 +23,22 @@ export class UserController {
   }
 
   @Get()
-  findAll(@Query('includeDeleted') includeDeleted?: string) {
-    return this.userService.findAll(includeDeleted === 'true');
+  findAll(
+    @Query('includeDeleted') includeDeleted?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('skip') skip?: string,
+  ) {
+    const shouldIncludeDeleted = includeDeleted === 'true';
+    const pageNum = page !== undefined ? Number(page) : 1;
+    const limitNum = limit !== undefined ? Number(limit) : 10;
+    const skipNum = skip !== undefined ? Number(skip) : undefined;
+    return this.userService.findAll(
+      shouldIncludeDeleted,
+      pageNum,
+      limitNum,
+      skipNum,
+    );
   }
 
   @Get(':id')

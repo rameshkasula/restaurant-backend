@@ -14,9 +14,22 @@ export class OutletController {
   }
 
   @Get()
-  findAll(@Query('includeDeleted') includeDeleted?: string) {
+  findAll(
+    @Query('includeDeleted') includeDeleted?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('skip') skip?: string,
+  ) {
     const shouldIncludeDeleted = includeDeleted === 'true';
-    return this.outletService.findAll(shouldIncludeDeleted);
+    const pageNum = page !== undefined ? Number(page) : 1;
+    const limitNum = limit !== undefined ? Number(limit) : 10;
+    const skipNum = skip !== undefined ? Number(skip) : undefined;
+    return this.outletService.findAll(
+      shouldIncludeDeleted,
+      pageNum,
+      limitNum,
+      skipNum,
+    );
   }
 
   @Get(':id')

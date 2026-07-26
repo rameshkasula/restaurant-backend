@@ -44,7 +44,7 @@ export class User {
   otpExpiry: Date | null;
 
   @Prop({ type: [String], default: [] })
-  tokens: string[];
+  refreshTokens: string[];
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

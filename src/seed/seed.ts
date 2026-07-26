@@ -128,7 +128,9 @@ async function runSeed() {
       isDeleted: false,
     });
     outlets.push(outlet);
-    console.log(`  Outlet [${outlet.status}]: ${outlet.name} → org: ${org.name}`);
+    console.log(
+      `  Outlet [${outlet.status}]: ${outlet.name} → org: ${org.name}`,
+    );
   }
 
   // 5 standalone outlets (no org)
@@ -174,6 +176,7 @@ async function runSeed() {
     email: 'superadmin@thesmartbills.com',
     passwordHash: hashPassword('SuperAdmin@9500'),
     isDeleted: false,
+    isVerified: true,
   });
   createdEmails.add(superAdmin.email);
   users.push(superAdmin);
@@ -198,9 +201,12 @@ async function runSeed() {
       email,
       passwordHash: hashPassword('owner@123'),
       isDeleted: false,
+      isVerified: true,
     });
     users.push(user);
-    console.log(`  [RESTAURANT_OWNER]   ${email}  /  owner@123   (org: ${org.name})`);
+    console.log(
+      `  [RESTAURANT_OWNER]   ${email}  /  owner@123   (org: ${org.name})`,
+    );
   }
 
   // Per-outlet staff: Manager + POS_STAFF + KITCHEN_STAFF
@@ -218,7 +224,9 @@ async function runSeed() {
         isDeleted: false,
       }),
     );
-    console.log(`  [MANAGER]            ${managerEmail}  /  manager@123   (outlet: ${outlet.name})`);
+    console.log(
+      `  [MANAGER]            ${managerEmail}  /  manager@123   (outlet: ${outlet.name})`,
+    );
 
     const posEmail = uniqueEmail(`pos.${domain}@${domain}.com`);
     users.push(
@@ -231,7 +239,9 @@ async function runSeed() {
         isDeleted: false,
       }),
     );
-    console.log(`  [POS_STAFF]          ${posEmail}  /  pos@123   (outlet: ${outlet.name})`);
+    console.log(
+      `  [POS_STAFF]          ${posEmail}  /  pos@123   (outlet: ${outlet.name})`,
+    );
 
     const kitchenEmail = uniqueEmail(`kitchen.${domain}@${domain}.com`);
     users.push(
@@ -244,7 +254,9 @@ async function runSeed() {
         isDeleted: false,
       }),
     );
-    console.log(`  [KITCHEN_STAFF]      ${kitchenEmail}  /  kitchen@123   (outlet: ${outlet.name})`);
+    console.log(
+      `  [KITCHEN_STAFF]      ${kitchenEmail}  /  kitchen@123   (outlet: ${outlet.name})`,
+    );
   }
 
   // ── 7. Seed Menu Items ──────────────────────────────────────────────────────
@@ -252,19 +264,39 @@ async function runSeed() {
 
   const dishNames: Record<MenuItemCategory, string[]> = {
     [MenuItemCategory.STARTER]: [
-      'Paneer Tikka', 'Chicken 65', 'Veg Spring Roll', 'Fish Amritsari', 'Hara Bhara Kabab',
+      'Paneer Tikka',
+      'Chicken 65',
+      'Veg Spring Roll',
+      'Fish Amritsari',
+      'Hara Bhara Kabab',
     ],
     [MenuItemCategory.MAIN_COURSE]: [
-      'Butter Chicken', 'Dal Makhani', 'Kadai Paneer', 'Hyderabadi Biryani', 'Chole Bhature',
+      'Butter Chicken',
+      'Dal Makhani',
+      'Kadai Paneer',
+      'Hyderabadi Biryani',
+      'Chole Bhature',
     ],
     [MenuItemCategory.DESSERT]: [
-      'Gulab Jamun', 'Rasmalai', 'Kheer', 'Gajar Halwa', 'Mango Kulfi',
+      'Gulab Jamun',
+      'Rasmalai',
+      'Kheer',
+      'Gajar Halwa',
+      'Mango Kulfi',
     ],
     [MenuItemCategory.BEVERAGE]: [
-      'Mango Lassi', 'Masala Chai', 'Cold Coffee', 'Fresh Lime Soda', 'Nimbu Pani',
+      'Mango Lassi',
+      'Masala Chai',
+      'Cold Coffee',
+      'Fresh Lime Soda',
+      'Nimbu Pani',
     ],
     [MenuItemCategory.SIDES]: [
-      'Garlic Naan', 'Butter Roti', 'Jeera Rice', 'Papad', 'Raita',
+      'Garlic Naan',
+      'Butter Roti',
+      'Jeera Rice',
+      'Papad',
+      'Raita',
     ],
   };
 
@@ -290,7 +322,9 @@ async function runSeed() {
         menuItemsByOutlet[outletIdStr].push(menuItem);
       }
     }
-    console.log(`  MenuItems seeded for outlet: ${outlet.name} (${menuItemsByOutlet[outletIdStr].length} items)`);
+    console.log(
+      `  MenuItems seeded for outlet: ${outlet.name} (${menuItemsByOutlet[outletIdStr].length} items)`,
+    );
   }
 
   // ── 8. Seed Orders ──────────────────────────────────────────────────────────
@@ -303,7 +337,11 @@ async function runSeed() {
   // Weight orders heavily towards active outlets
   const activeOutlets = outlets.filter((o) => o.status === OutletStatus.ACTIVE);
   const otherOutlets = outlets.filter((o) => o.status !== OutletStatus.ACTIVE);
-  const weightedOutlets: any[] = [...activeOutlets, ...activeOutlets, ...otherOutlets];
+  const weightedOutlets: any[] = [
+    ...activeOutlets,
+    ...activeOutlets,
+    ...otherOutlets,
+  ];
 
   let totalInserted = 0;
 
@@ -313,7 +351,9 @@ async function runSeed() {
     for (let j = 0; j < BATCH_SIZE; j++) {
       const outlet = pick(weightedOutlets);
       const outletIdStr = outlet._id.toString();
-      const availableItems = (menuItemsByOutlet[outletIdStr] || []).filter((m) => m.isAvailable);
+      const availableItems = (menuItemsByOutlet[outletIdStr] || []).filter(
+        (m) => m.isAvailable,
+      );
       if (availableItems.length === 0) continue;
 
       const numItems = faker.number.int({ min: 1, max: 5 });
@@ -323,7 +363,11 @@ async function runSeed() {
       for (let k = 0; k < numItems; k++) {
         const menuItem = pick(availableItems);
         const quantity = faker.number.int({ min: 1, max: 4 });
-        items.push({ menuItemId: menuItem._id, quantity, price: menuItem.price });
+        items.push({
+          menuItemId: menuItem._id,
+          quantity,
+          price: menuItem.price,
+        });
         subtotal += menuItem.price * quantity;
       }
 
@@ -342,7 +386,8 @@ async function runSeed() {
       const isPaid =
         status === OrderStatus.COMPLETED ||
         status === OrderStatus.READY ||
-        (status === OrderStatus.PREPARING && faker.datatype.boolean({ probability: 0.5 }));
+        (status === OrderStatus.PREPARING &&
+          faker.datatype.boolean({ probability: 0.5 }));
 
       batch.push({
         _id: new mongoose.Types.ObjectId(),
@@ -366,9 +411,10 @@ async function runSeed() {
       await OrderModel.collection.insertMany(batch);
     }
     totalInserted += batch.length;
-    console.log(`  Inserted ${totalInserted.toLocaleString()} / ${TOTAL_ORDERS.toLocaleString()} orders`);
+    console.log(
+      `  Inserted ${totalInserted.toLocaleString()} / ${TOTAL_ORDERS.toLocaleString()} orders`,
+    );
   }
-
 
   // ── 9. Summary ─────────────────────────────────────────────────────────────
   console.log('\n========================================');
@@ -377,16 +423,30 @@ async function runSeed() {
   console.log('Organizations : ' + orgs.length);
   console.log('Outlets       : ' + outlets.length);
   console.log('Users         : ' + users.length);
-  console.log('Menu Items    : ' + Object.values(menuItemsByOutlet).flat().length);
+  console.log(
+    'Menu Items    : ' + Object.values(menuItemsByOutlet).flat().length,
+  );
   console.log('Orders        : ' + totalInserted.toLocaleString());
 
   console.log('\nPlatform Login Credentials:');
-  console.log('  superadmin@thesmartbills.com  ->  SuperAdmin@9500  [SUPER_ADMIN]');
-  console.log('  admin@platform.com            ->  admin123         [PLATFORM_MANAGER]');
+  console.log(
+    '  superadmin@thesmartbills.com  ->  SuperAdmin@9500  [SUPER_ADMIN]',
+  );
+  console.log(
+    '  admin@platform.com            ->  admin123         [PLATFORM_MANAGER]',
+  );
 
   console.log('\nOrganization Statuses & Owner Logins:');
   for (const org of orgs) {
-    console.log('  [' + org.status + '] ' + org.name + '  ->  owner.' + slugify(org.name) + '@thesmartbills.com / owner@123');
+    console.log(
+      '  [' +
+        org.status +
+        '] ' +
+        org.name +
+        '  ->  owner.' +
+        slugify(org.name) +
+        '@thesmartbills.com / owner@123',
+    );
   }
 
   console.log('\nOutlet Statuses & Staff Logins:');

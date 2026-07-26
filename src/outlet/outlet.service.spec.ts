@@ -42,6 +42,9 @@ describe('OutletService', () => {
   let organizationService: any;
 
   const mockQuery = (resolvedValue: any) => ({
+    populate: jest.fn().mockReturnThis(),
+    skip: jest.fn().mockReturnThis(),
+    limit: jest.fn().mockReturnThis(),
     lean: jest.fn().mockReturnThis(),
     exec: jest.fn().mockResolvedValue(resolvedValue),
   });
@@ -52,6 +55,9 @@ describe('OutletService', () => {
     find: jest.fn(),
     findOne: jest.fn(),
     findByIdAndUpdate: jest.fn(),
+    countDocuments: jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue(1),
+    }),
   };
 
   const mockModelFactory = jest.fn().mockImplementation((dto) => {
@@ -143,14 +149,37 @@ describe('OutletService', () => {
   });
 
   describe('findAll', () => {
-    it('should return active outlets by default', async () => {
+    it('should return active outlets paginated by default (page 1, limit 10)', async () => {
       const activeOutlet = mockOutlet('60d5ecb862d512a8a816174a', 'Outlet 1', 'Addr 1');
       model.find.mockReturnValue(mockQuery([activeOutlet]));
 
       const result = await service.findAll();
       expect(model.find).toHaveBeenCalledWith({ isDeleted: false });
-      expect(result).toHaveLength(1);
-      expect(result[0]._id).toBe(activeOutlet._id);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]._id).toBe(activeOutlet._id);
+      expect(result.pagination).toEqual({
+        total: 1,
+        page: 1,
+        limit: 10,
+        skip: 0,
+        totalPages: 1,
+      });
+    });
+
+    it('should return paginated result when page and limit are provided', async () => {
+      const activeOutlet = mockOutlet('60d5ecb862d512a8a816174a', 'Outlet 1', 'Addr 1');
+      model.find.mockReturnValue(mockQuery([activeOutlet]));
+
+      const result = await service.findAll(false, 2, 5);
+      expect(model.find).toHaveBeenCalledWith({ isDeleted: false });
+      expect(result.data).toHaveLength(1);
+      expect(result.pagination).toEqual({
+        total: 1,
+        page: 2,
+        limit: 5,
+        skip: 5,
+        totalPages: 1,
+      });
     });
   });
 

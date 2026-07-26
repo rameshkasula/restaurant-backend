@@ -25,10 +25,46 @@ export class UserService {
     return toPlainObject(saved);
   }
 
-  async findAll(includeDeleted = false): Promise<any[]> {
+  async findAll(
+    includeDeleted = false,
+    page = 1,
+    limit = 10,
+    skip?: number,
+  ): Promise<any> {
     const filter = includeDeleted ? {} : { isDeleted: false };
-    const users = await this.userModel.find(filter).lean().exec();
-    return toPlainObject(users);
+
+    const effectiveLimit = !isNaN(limit) && limit > 0 ? limit : 10;
+    let effectiveSkip = 0;
+    let effectivePage = 1;
+
+    if (skip !== undefined && !isNaN(skip)) {
+      effectiveSkip = skip;
+      effectivePage = Math.floor(effectiveSkip / effectiveLimit) + 1;
+    } else {
+      effectivePage = !isNaN(page) && page > 0 ? page : 1;
+      effectiveSkip = (effectivePage - 1) * effectiveLimit;
+    }
+
+    const [users, total] = await Promise.all([
+      this.userModel
+        .find(filter)
+        .skip(effectiveSkip)
+        .limit(effectiveLimit)
+        .lean()
+        .exec(),
+      this.userModel.countDocuments(filter).exec(),
+    ]);
+
+    return {
+      data: toPlainObject(users),
+      pagination: {
+        total,
+        page: effectivePage,
+        limit: effectiveLimit,
+        skip: effectiveSkip,
+        totalPages: Math.ceil(total / effectiveLimit),
+      },
+    };
   }
 
   async findOne(id: string, includeDeleted = false): Promise<any> {

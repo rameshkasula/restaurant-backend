@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable prettier/prettier */
 import {
   Injectable,
@@ -40,10 +41,47 @@ export class OutletService {
     return toPlainObject(saved);
   }
 
-  async findAll(includeDeleted = false): Promise<any[]> {
+  async findAll(
+    includeDeleted = false,
+    page = 1,
+    limit = 10,
+    skip?: number,
+  ): Promise<any> {
     const query = includeDeleted ? {} : { isDeleted: false };
-    const outlets = await this.outletModel.find(query).lean().exec();
-    return toPlainObject(outlets);
+
+    const effectiveLimit = !isNaN(limit) && limit > 0 ? limit : 10;
+    let effectiveSkip = 0;
+    let effectivePage = 1;
+
+    if (skip !== undefined && !isNaN(skip)) {
+      effectiveSkip = skip;
+      effectivePage = Math.floor(effectiveSkip / effectiveLimit) + 1;
+    } else {
+      effectivePage = !isNaN(page) && page > 0 ? page : 1;
+      effectiveSkip = (effectivePage - 1) * effectiveLimit;
+    }
+
+    const [outlets, total] = await Promise.all([
+      this.outletModel
+        .find(query)
+        .skip(effectiveSkip)
+        .limit(effectiveLimit)
+        .populate('organizationId')
+        .lean()
+        .exec(),
+      this.outletModel.countDocuments(query).exec(),
+    ]);
+
+    return {
+      data: toPlainObject(outlets),
+      pagination: {
+        total,
+        page: effectivePage,
+        limit: effectiveLimit,
+        skip: effectiveSkip,
+        totalPages: Math.ceil(total / effectiveLimit),
+      },
+    };
   }
 
   async findOne(id: string, includeDeleted = false): Promise<any> {

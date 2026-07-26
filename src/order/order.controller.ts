@@ -39,6 +39,24 @@ export class OrderController {
     );
   }
 
+  // live orders api
+  @Get('/live')
+  liveOrders(
+    @Query('outletId') outletId?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.orderService.liveOrders(
+      outletId,
+      startDate,
+      endDate,
+      page ? Number(page) : 1,
+      limit ? Number(limit) : 50,
+    );
+  }
+
   // sales api
   @Get('/sales')
   findSales(

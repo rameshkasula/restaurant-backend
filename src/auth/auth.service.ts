@@ -1,31 +1,231 @@
-/* eslint-disable prettier/prettier */
-import { Injectable, UnauthorizedException, BadRequestException, NotFoundException } from '@nestjs/common';
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+import {
+  Injectable,
+  UnauthorizedException,
+  BadRequestException,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { User, UserDocument } from '../user/schemas/user.schema';
 import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 import { MailService } from '../mail/mail.service';
 import { ResendOtpDto } from './dto/resend-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { hashPassword } from '../utils/hash.util';
+import { toPlainObject } from '../utils/mongoose.util';
 
 @Injectable()
 export class AuthService {
+  private readonly accessSecret: string;
+  private readonly refreshSecret: string;
+
   constructor(
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
     private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
     private readonly mailService: MailService,
-  ) {}
+  ) {
+    this.accessSecret =
+      this.configService.get<string>('ACCESS_TOKEN_SECRET') ||
+      'super-secret-access-token-key';
+    this.refreshSecret =
+      this.configService.get<string>('REFRESH_TOKEN_SECRET') ||
+      'super-secret-refresh-token-key';
+  }
 
   private generateOtp(): string {
     return Math.floor(100000 + Math.random() * 900000).toString();
   }
 
+  async register(registerDto: RegisterDto): Promise<any> {
+    const email = registerDto.email.toLowerCase().trim();
+
+    const existingUser = await this.userModel
+      .findOne({ email, isDeleted: false })
+      .exec();
+
+    if (existingUser) {
+      throw new ConflictException('A user with this email already exists.');
+    }
+
+    const hashedPassword = hashPassword(registerDto.password);
+
+    const createdUser = new this.userModel({
+      email,
+      passwordHash: hashedPassword,
+      role: registerDto.role,
+      organizationId: registerDto.organizationId
+        ? new Types.ObjectId(registerDto.organizationId)
+        : null,
+      outletId: registerDto.outletId
+        ? new Types.ObjectId(registerDto.outletId)
+        : null,
+      status: 'active',
+      isVerified: false,
+      refreshTokens: [],
+    });
+
+    const saved = await createdUser.save();
+    return {
+      message: 'User registered successfully. Please verify your OTP.',
+      user: toPlainObject(saved),
+    };
+  }
+
+  async login(loginDto: LoginDto): Promise<{
+    message: string;
+    user: any;
+    accessToken: string;
+    refreshToken: string;
+  }> {
+    const { email, password } = loginDto;
+
+    const user = await this.userModel
+      .findOne({
+        email: email.toLowerCase().trim(),
+        isDeleted: false,
+      })
+      .exec();
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    // Verify password hash
+    const hashedPassword = hashPassword(password);
+    if (user.passwordHash !== hashedPassword) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    // Generate short-lived Access Token (15 mins)
+    const accessTokenPayload = {
+      sub: user._id.toString(),
+      email: user.email,
+      role: user.role,
+      organizationId: user.organizationId
+        ? user.organizationId.toString()
+        : null,
+      outletId: user.outletId ? user.outletId.toString() : null,
+    };
+    const accessToken = await this.jwtService.signAsync(accessTokenPayload, {
+      secret: this.accessSecret,
+      expiresIn: '15m',
+    });
+
+    // Generate long-lived Refresh Token (7 days)
+    const refreshTokenPayload = { sub: user._id.toString() };
+    const refreshToken = await this.jwtService.signAsync(refreshTokenPayload, {
+      secret: this.refreshSecret,
+      expiresIn: '7d',
+    });
+
+    // Store refresh token in user document array for revocation tracking
+    user.refreshTokens.push(refreshToken);
+    await user.save();
+
+    return {
+      message: 'Login successful',
+      user: {
+        id: user._id.toString(),
+        email: user.email,
+        role: user.role,
+        organizationId: user.organizationId
+          ? user.organizationId.toString()
+          : null,
+        outletId: user.outletId ? user.outletId.toString() : null,
+      },
+      accessToken,
+      refreshToken,
+    };
+  }
+
+  async refresh(refreshToken: string): Promise<{
+    message: string;
+    accessToken: string;
+  }> {
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token missing');
+    }
+
+    let payload: any;
+    try {
+      payload = await this.jwtService.verifyAsync(refreshToken, {
+        secret: this.refreshSecret,
+      });
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    const userId = payload.sub;
+    const user = await this.userModel
+      .findOne({ _id: userId, isDeleted: false })
+      .exec();
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    // Verify that token exists in database array (revocation check)
+    if (!user.refreshTokens.includes(refreshToken)) {
+      throw new UnauthorizedException('Refresh token has been revoked');
+    }
+
+    // Generate new Access Token
+    const accessTokenPayload = {
+      sub: user._id.toString(),
+      email: user.email,
+      role: user.role,
+      organizationId: user.organizationId
+        ? user.organizationId.toString()
+        : null,
+      outletId: user.outletId ? user.outletId.toString() : null,
+    };
+    const accessToken = await this.jwtService.signAsync(accessTokenPayload, {
+      secret: this.accessSecret,
+      expiresIn: '15m',
+    });
+
+    return {
+      message: 'Access token refreshed successfully',
+      accessToken,
+    };
+  }
+
+  async logout(refreshToken: string): Promise<{ message: string }> {
+    if (!refreshToken) {
+      return { message: 'Logged out successfully' };
+    }
+
+    try {
+      const payload: any = this.jwtService.decode(refreshToken);
+      if (payload && payload.sub) {
+        const user = await this.userModel.findById(payload.sub).exec();
+        if (user) {
+          // Filter out exact refresh token
+          user.refreshTokens = user.refreshTokens.filter(
+            (t) => t !== refreshToken,
+          );
+          await user.save();
+        }
+      }
+    } catch {
+      // Fail silently if token is malformed
+    }
+
+    return { message: 'Logged out successfully' };
+  }
+
   async resendOtp(resendOtpDto: ResendOtpDto): Promise<{ message: string }> {
     const { email } = resendOtpDto;
-    const user = await this.userModel.findOne({ email: email.toLowerCase().trim(), isDeleted: false }).exec();
+    const user = await this.userModel
+      .findOne({ email: email.toLowerCase().trim(), isDeleted: false })
+      .exec();
 
     if (!user) {
       throw new NotFoundException('User not found');
@@ -38,7 +238,6 @@ export class AuthService {
     user.otpExpiry = otpExpiry;
     await user.save();
 
-    // Send the OTP via email
     await this.mailService.sendPasswordResetOtp(email, otp);
     console.log(`[DEV] Generated OTP for ${email}: ${otp}`);
 
@@ -47,7 +246,9 @@ export class AuthService {
 
   async verifyOtp(verifyOtpDto: VerifyOtpDto): Promise<{ message: string }> {
     const { email, otp } = verifyOtpDto;
-    const user = await this.userModel.findOne({ email: email.toLowerCase().trim(), isDeleted: false }).exec();
+    const user = await this.userModel
+      .findOne({ email: email.toLowerCase().trim(), isDeleted: false })
+      .exec();
 
     if (!user) {
       throw new NotFoundException('User not found');
@@ -73,52 +274,17 @@ export class AuthService {
     return { message: 'OTP verified successfully' };
   }
 
-  async login(loginDto: LoginDto): Promise<any> {
-    const { email, password } = loginDto;
-    
-    // Find active user
-    const user = await this.userModel.findOne({
-      email: email.toLowerCase().trim(),
-      isDeleted: false,
-    }).exec();
+  async getUserProfile(userId: string): Promise<any> {
+    const user = await this.userModel
+      .findById(userId)
+      .populate('organizationId')
+      .populate('outletId')
+      .exec();
 
     if (!user) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new NotFoundException('User not found');
     }
 
-    // Check if verified
-    if (!user.isVerified) {
-      throw new UnauthorizedException('Please verify your OTP first');
-    }
-
-    // Verify password hash
-    const hashedPassword = hashPassword(password);
-    if (user.passwordHash !== hashedPassword) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    // Generate token
-    const token = this.jwtService.sign({
-      sub: user._id.toString(),
-      email: user.email,
-      role: user.role,
-    });
-
-    // Save token
-    user.tokens.push(token);
-    await user.save();
-
-    // Return basic session metadata and mock token
-    return {
-      message: 'Login successful',
-      user: {
-        id: user._id.toString(),
-        email: user.email,
-        role: user.role,
-        organizationId: user.organizationId ? user.organizationId.toString() : null,
-        outletId: user.outletId ? user.outletId.toString() : null,
-      },
-      token,
-    };
+    return toPlainObject(user);
   }
 }

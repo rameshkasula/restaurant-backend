@@ -1,6 +1,9 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable prettier/prettier */
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { MenuItem, MenuItemDocument } from './schemas/menu-item.schema';
 import { CreateMenuItemDto } from './dto/create-menu-item.dto';
 import { UpdateMenuItemDto } from './dto/update-menu-item.dto';
@@ -19,16 +22,13 @@ export class MenuItemService {
     return toPlainObject(saved);
   }
 
-  async findAll(
-    outletId?: string,
-    includeDeleted = false,
-  ): Promise<any[]> {
+  async findAll(outletId?: string, includeDeleted = false): Promise<any[]> {
     const filter: any = {};
     if (!includeDeleted) {
       filter.isDeleted = false;
     }
     if (outletId) {
-      filter.outletId = outletId;
+      filter.outletId = new Types.ObjectId(outletId);
     }
     const items = await this.menuItemModel.find(filter).exec();
     return toPlainObject(items);
@@ -44,10 +44,7 @@ export class MenuItemService {
     return toPlainObject(menuItem);
   }
 
-  async update(
-    id: string,
-    updateMenuItemDto: UpdateMenuItemDto,
-  ): Promise<any> {
+  async update(id: string, updateMenuItemDto: UpdateMenuItemDto): Promise<any> {
     const updatedMenuItem = await this.menuItemModel
       .findOneAndUpdate({ _id: id, isDeleted: false }, updateMenuItemDto, {
         new: true,

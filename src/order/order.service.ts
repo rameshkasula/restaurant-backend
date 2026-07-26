@@ -62,6 +62,7 @@ export class OrderService {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
+        .populate('items.menuItemId')
         .lean()
         .exec(),
 
@@ -203,6 +204,64 @@ export class OrderService {
     };
   }
 
+  async liveOrders(
+    outletId?: string,
+    startDate?: string,
+    endDate?: string,
+    page = 1,
+    limit = 50,
+  ) {
+    const filter: any = {
+      isDeleted: false,
+    };
+
+    if (outletId) {
+      filter.outletId = new Types.ObjectId(outletId);
+    }
+
+    const start = startDate
+      ? dayjs(startDate).startOf('day').toDate()
+      : dayjs().startOf('day').toDate();
+
+    const end = endDate
+      ? dayjs(endDate).endOf('day').toDate()
+      : dayjs().endOf('day').toDate();
+
+    filter.createdAt = {
+      $gte: start,
+      $lte: end,
+    };
+
+    const skip = (page - 1) * limit;
+
+    const [ordersList, total] = await Promise.all([
+      this.orderModel
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate('items.menuItemId')
+        .lean()
+        .exec(),
+
+      this.orderModel.countDocuments(filter).exec(),
+    ]);
+
+    return {
+      range: {
+        startDate: start,
+        endDate: end,
+      },
+      data: toPlainObject(ordersList),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
   async salesSummary(
     outletId?: string,
     includeDeleted = false,
@@ -242,6 +301,7 @@ export class OrderService {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
+        .populate('items.menuItemId')
         .lean()
         .exec(),
 
@@ -265,6 +325,7 @@ export class OrderService {
   async findOne(id: string): Promise<any> {
     const order = await this.orderModel
       .findOne({ _id: id, isDeleted: false })
+      .populate('items.menuItemId')
       .exec();
     if (!order) {
       throw new NotFoundException(`Order with ID ${id} not found`);
@@ -277,6 +338,7 @@ export class OrderService {
       .findOneAndUpdate({ _id: id, isDeleted: false }, updateOrderDto, {
         new: true,
       })
+      .populate('items.menuItemId')
       .exec();
     if (!updatedOrder) {
       throw new NotFoundException(`Order with ID ${id} not found`);
@@ -291,6 +353,7 @@ export class OrderService {
         { status },
         { new: true },
       )
+      .populate('items.menuItemId')
       .exec();
     if (!updatedOrder) {
       throw new NotFoundException(`Order with ID ${id} not found`);
