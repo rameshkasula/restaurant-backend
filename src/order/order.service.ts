@@ -211,12 +211,21 @@ export class OrderService {
     page = 1,
     limit = 50,
   ) {
-    const filter: any = {
+    const recentFilter: any = {
+      isDeleted: false,
+      createdAt: {
+        $gte: dayjs().subtract(24, 'hour').toDate(),
+      },
+    };
+
+    const outletFilter: any = {
       isDeleted: false,
     };
 
     if (outletId) {
-      filter.outletId = new Types.ObjectId(outletId);
+      const oid = new Types.ObjectId(outletId);
+      recentFilter.outletId = oid;
+      outletFilter.outletId = oid;
     }
 
     const start = startDate
@@ -227,16 +236,23 @@ export class OrderService {
       ? dayjs(endDate).endOf('day').toDate()
       : dayjs().endOf('day').toDate();
 
-    filter.createdAt = {
+    outletFilter.createdAt = {
       $gte: start,
       $lte: end,
     };
 
     const skip = (page - 1) * limit;
 
-    const [ordersList, total] = await Promise.all([
+    const [recentOrdersList, outletOrdersList, total] = await Promise.all([
       this.orderModel
-        .find(filter)
+        .find(recentFilter)
+        .sort({ createdAt: -1 })
+        .populate('items.menuItemId')
+        .lean()
+        .exec(),
+
+      this.orderModel
+        .find(outletFilter)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -244,20 +260,23 @@ export class OrderService {
         .lean()
         .exec(),
 
-      this.orderModel.countDocuments(filter).exec(),
+      this.orderModel.countDocuments(outletFilter).exec(),
     ]);
 
     return {
-      range: {
-        startDate: start,
-        endDate: end,
-      },
-      data: toPlainObject(ordersList),
-      pagination: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
+      recentOrders: toPlainObject(recentOrdersList),
+      outletOrders: {
+        range: {
+          startDate: start,
+          endDate: end,
+        },
+        data: toPlainObject(outletOrdersList),
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
       },
     };
   }

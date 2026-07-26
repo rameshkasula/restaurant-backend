@@ -13,6 +13,7 @@ describe('OrderService', () => {
       sort: jest.fn().mockReturnThis(),
       skip: jest.fn().mockReturnThis(),
       limit: jest.fn().mockReturnThis(),
+      populate: jest.fn().mockReturnThis(),
       lean: jest.fn().mockReturnThis(),
       exec: jest.fn().mockResolvedValue([]),
     };
@@ -97,6 +98,73 @@ describe('OrderService', () => {
           },
         }),
       );
+    });
+  });
+
+  describe('liveOrders', () => {
+    it('should split response into recentOrders and outletOrders', async () => {
+      const now = new Date();
+      jest.useFakeTimers({ now });
+
+      const mockRecentOrders = [{ id: '1', createdAt: now.toISOString() }];
+      const mockOutletOrders = [{ id: '2', createdAt: now.toISOString() }];
+
+      mockOrderModel.find.mockReturnValueOnce({
+        sort: jest.fn().mockReturnThis(),
+        populate: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(mockRecentOrders),
+      }).mockReturnValueOnce({
+        sort: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        populate: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue(mockOutletOrders),
+      });
+
+      mockOrderModel.countDocuments.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(1),
+      });
+
+      const validOutletId = '507f1f77bcf86cd799439011';
+      const result = await service.liveOrders(validOutletId, undefined, undefined, 1, 10);
+
+      expect(result).toHaveProperty('recentOrders');
+      expect(result).toHaveProperty('outletOrders');
+      expect(result.recentOrders).toEqual(mockRecentOrders);
+      expect(result.outletOrders.data).toEqual(mockOutletOrders);
+      expect(result.outletOrders.pagination.total).toBe(1);
+
+      // Verify recentOrders filter matches last 24 hours
+      const expected24hStart = dayjs(now).subtract(24, 'hour').toDate();
+      expect(mockOrderModel.find).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          isDeleted: false,
+          createdAt: {
+            $gte: expected24hStart,
+          },
+          outletId: expect.any(Object),
+        }),
+      );
+
+      // Verify outletOrders filter matches today's start/end
+      const expectedTodayStart = dayjs(now).startOf('day').toDate();
+      const expectedTodayEnd = dayjs(now).endOf('day').toDate();
+      expect(mockOrderModel.find).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          isDeleted: false,
+          createdAt: {
+            $gte: expectedTodayStart,
+            $lte: expectedTodayEnd,
+          },
+          outletId: expect.any(Object),
+        }),
+      );
+
+      jest.useRealTimers();
     });
   });
 });
