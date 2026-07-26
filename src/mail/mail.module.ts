@@ -18,6 +18,9 @@ import { MailService } from './mail.service';
             user: configService.get<string>('mail.user'),
             pass: configService.get<string>('mail.pass'),
           },
+          tls: {
+            rejectUnauthorized: configService.get<string>('NODE_ENV') === 'production',
+          },
         },
         defaults: {
           from: configService.get<string>('mail.from'),

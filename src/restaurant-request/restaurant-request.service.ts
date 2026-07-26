@@ -3,7 +3,9 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  Logger,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
@@ -18,10 +20,13 @@ import { toPlainObject } from '../utils/mongoose.util';
 
 @Injectable()
 export class RestaurantRequestService {
+  private readonly logger = new Logger(RestaurantRequestService.name);
+
   constructor(
     @InjectModel(RestaurantRequest.name)
     private readonly restaurantRequestModel: Model<RestaurantRequestDocument>,
     private readonly mailService: MailService,
+    private readonly configService: ConfigService,
   ) {}
 
   // ─── Create ────────────────────────────────────────────────────────────────
@@ -53,14 +58,19 @@ export class RestaurantRequestService {
 
     const _updatedRequest = toPlainObject(request);
 
-    // Send confirmation email asynchronously (non-blocking)
-    this.mailService
-      .sendRestaurantRequestReceived(
+    // Send confirmation email asynchronously (await to guarantee execution in serverless/production)
+    try {
+      await this.mailService.sendRestaurantRequestReceived(
         _updatedRequest.email,
         _updatedRequest.name,
         _updatedRequest.restaurantName,
-      )
-      .catch(() => {});
+      );
+    } catch (err) {
+      this.logger.error(
+        `Failed to send request confirmation email to ${_updatedRequest.email}: ${err.message}`,
+        err.stack,
+      );
+    }
 
     return _updatedRequest;
   }
@@ -145,7 +155,30 @@ export class RestaurantRequestService {
       { $set: { status } },
       { new: true },
     );
-    return toPlainObject(updated!);
+
+    const _plainUpdated = toPlainObject(updated!);
+
+    if (status === RestaurantRequestStatus.APPROVED) {
+      const frontendUrl = this.configService.get<string>('frontendUrl') || 'http://localhost:3000';
+      const setupLink = `${frontendUrl}/setup-account?requestId=${id}`;
+      
+      // Send onboarding approval email (await to guarantee delivery)
+      try {
+        await this.mailService.sendRestaurantRequestApproved(
+          _plainUpdated.email,
+          _plainUpdated.name,
+          _plainUpdated.restaurantName,
+          setupLink,
+        );
+      } catch (err) {
+        this.logger.error(
+          `Failed to send approval email to ${_plainUpdated.email}: ${err.message}`,
+          err.stack,
+        );
+      }
+    }
+
+    return _plainUpdated;
   }
 
   // ─── Soft Delete ───────────────────────────────────────────────────────────

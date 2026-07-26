@@ -1,5 +1,6 @@
 export default () => ({
   port: parseInt(process.env.PORT || '3000', 10),
+  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
   mongoUrl:
     process.env.MONGO_URL ||
     'mongodb+srv://zentra421_db_user:vQv3TpoLlNhmlEza@cluster0.tfgcuuh.mongodb.net/restroos?appName=Cluster0',
