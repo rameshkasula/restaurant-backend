@@ -12,7 +12,7 @@ import { MenuItemService } from './menu-item.service';
 import { CreateMenuItemDto } from './dto/create-menu-item.dto';
 import { UpdateMenuItemDto } from './dto/update-menu-item.dto';
 import { UpdateMenuItemStatusDto } from './dto/update-menu-item-status.dto';
-
+import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 @Controller('menu-item')
 export class MenuItemController {
   constructor(private readonly menuItemService: MenuItemService) {}
@@ -23,6 +23,11 @@ export class MenuItemController {
   }
 
   @Get()
+  @ApiOperation({ summary: 'Get all menu items' })
+  @ApiResponse({
+    status: 200,
+    description: 'List of all menu items.',
+  })
   findAll(
     @Query('outletId') outletId?: string,
     @Query('includeDeleted') includeDeleted?: string,
@@ -31,11 +36,23 @@ export class MenuItemController {
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Get a single menu item by ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Menu item found.',
+  })
+  @ApiResponse({ status: 404, description: 'Menu item not found.' })
   findOne(@Param('id') id: string) {
     return this.menuItemService.findOne(id);
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Update a menu item by ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Menu item updated successfully.',
+  })
+  @ApiResponse({ status: 404, description: 'Menu item not found.' })
   update(
     @Param('id') id: string,
     @Body() updateMenuItemDto: UpdateMenuItemDto,
@@ -48,7 +65,10 @@ export class MenuItemController {
     @Param('id') id: string,
     @Body() updateMenuItemStatusDto: UpdateMenuItemStatusDto,
   ) {
-    return this.menuItemService.updateStatus(id, updateMenuItemStatusDto.status);
+    return this.menuItemService.updateStatus(
+      id,
+      updateMenuItemStatusDto.status,
+    );
   }
 
   @Delete(':id')

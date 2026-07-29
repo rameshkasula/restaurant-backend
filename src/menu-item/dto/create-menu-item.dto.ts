@@ -1,4 +1,12 @@
-import { IsBoolean, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+/* eslint-disable prettier/prettier */
+import {
+  IsBoolean,
+  IsEnum,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import { MenuItemCategory } from '../enums/menu-item-category.enum';
 import { MenuItemStatus } from '../enums/menu-item-status.enum';
 
@@ -30,4 +38,8 @@ export class CreateMenuItemDto {
   @IsEnum(MenuItemStatus)
   @IsOptional()
   readonly status?: MenuItemStatus;
+
+  @IsString()
+  @IsOptional()
+  readonly imageUrl?: string;
 }

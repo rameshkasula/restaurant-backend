@@ -33,6 +33,9 @@ export class MenuItem {
   })
   status: MenuItemStatus;
 
+  @Prop({ type: String, required: false, default: null })
+  imageUrl?: string;
+
   @Prop({ required: true, default: false })
   isDeleted: boolean;
 }

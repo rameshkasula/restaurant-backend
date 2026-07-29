@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-argument */
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 /* eslint-disable prettier/prettier */
@@ -9,11 +10,14 @@ import { CreateMenuItemDto } from './dto/create-menu-item.dto';
 import { UpdateMenuItemDto } from './dto/update-menu-item.dto';
 import { MenuItemStatus } from './enums/menu-item-status.enum';
 import { toPlainObject } from '../utils/mongoose.util';
+import { Logger } from '@nestjs/common';
 
 @Injectable()
 export class MenuItemService {
+  private readonly logger = new Logger(MenuItemService.name);
   constructor(
-    @InjectModel(MenuItem.name) private menuItemModel: Model<MenuItemDocument>,
+    @InjectModel(MenuItem.name)
+    private readonly menuItemModel: Model<MenuItemDocument>,
   ) {}
 
   async create(createMenuItemDto: CreateMenuItemDto): Promise<any> {
@@ -28,9 +32,10 @@ export class MenuItemService {
       filter.isDeleted = false;
     }
     if (outletId) {
-      filter.outletId = new Types.ObjectId(outletId);
+      filter.outletId = { $in: [outletId, new Types.ObjectId(outletId)] };
     }
     const items = await this.menuItemModel.find(filter).exec();
+
     return toPlainObject(items);
   }
 

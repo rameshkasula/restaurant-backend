@@ -16,6 +16,7 @@ import { ConfigService } from '@nestjs/config';
 import { MailService } from '../mail/mail.service';
 import { ResendOtpDto } from './dto/resend-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
+import { ResetPasswordDto } from './dto/forgot-password.dto';
 import { hashPassword } from '../utils/hash.util';
 import { toPlainObject } from '../utils/mongoose.util';
 
@@ -286,5 +287,99 @@ export class AuthService {
     }
 
     return toPlainObject(user);
+  }
+
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    const user = await this.userModel
+      .findOne({ email: email.toLowerCase().trim(), isDeleted: false })
+      .exec();
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (!user.isVerified) {
+      throw new BadRequestException('User is not verified.');
+    }
+
+    const otp = this.generateOtp();
+    const otpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes expiry
+
+    user.otp = otp;
+    user.otpExpiry = otpExpiry;
+    await user.save();
+
+    await this.mailService.sendPasswordResetOtp(user.email, otp);
+    console.log(`[DEV] Password Reset OTP for ${user.email}: ${otp}`);
+
+    return { message: 'Password reset OTP sent successfully' };
+  }
+
+  async verifyResetOtp(verifyOtpDto: VerifyOtpDto): Promise<{ message: string; resetToken: string }> {
+    const { email, otp } = verifyOtpDto;
+    const user = await this.userModel
+      .findOne({ email: email.toLowerCase().trim(), isDeleted: false })
+      .exec();
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (user.otp !== otp) {
+      throw new BadRequestException('Invalid OTP');
+    }
+
+    if (!user.otpExpiry || user.otpExpiry < new Date()) {
+      throw new BadRequestException('OTP has expired');
+    }
+
+    // Clear OTP details upon verification
+    user.otp = null;
+    user.otpExpiry = null;
+    await user.save();
+
+    // Generate a secure, short-lived reset token containing user ID and email
+    const resetToken = await this.jwtService.signAsync(
+      { sub: user._id.toString(), email: user.email },
+      { secret: this.accessSecret, expiresIn: '10m' },
+    );
+
+    return {
+      message: 'OTP verified successfully. Use the reset token to update your password.',
+      resetToken,
+    };
+  }
+
+  async resetPassword(resetPasswordDto: ResetPasswordDto): Promise<{ message: string }> {
+    const { email, resetToken, newPassword } = resetPasswordDto;
+
+    let payload: any;
+    try {
+      payload = await this.jwtService.verifyAsync(resetToken, {
+        secret: this.accessSecret,
+      });
+    } catch {
+      throw new BadRequestException('Invalid or expired password reset token');
+    }
+
+    if (payload.email.toLowerCase().trim() !== email.toLowerCase().trim()) {
+      throw new BadRequestException('Reset token does not match the provided email');
+    }
+
+    const user = await this.userModel
+      .findOne({ _id: payload.sub, email: payload.email, isDeleted: false })
+      .exec();
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Hash the new password and update the user record
+    user.passwordHash = hashPassword(newPassword);
+    // Revoke all existing refresh sessions to log out of all devices
+    user.refreshTokens = [];
+    await user.save();
+
+    return { message: 'Password has been updated successfully' };
   }
 }

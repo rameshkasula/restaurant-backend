@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
 /* eslint-disable prettier/prettier */
 import {
   Injectable,
@@ -31,9 +33,7 @@ export class RestaurantRequestService {
 
   // ─── Create ────────────────────────────────────────────────────────────────
 
-  async create(
-    dto: CreateRestaurantRequestDto,
-  ): Promise<any> {
+  async create(dto: CreateRestaurantRequestDto): Promise<any> {
     // Check email uniqueness
     const emailExists = await this.restaurantRequestModel.findOne({
       email: dto.email.toLowerCase().trim(),
@@ -58,12 +58,15 @@ export class RestaurantRequestService {
 
     const _updatedRequest = toPlainObject(request);
 
-    // Send confirmation email asynchronously (await to guarantee execution in serverless/production)
     try {
       await this.mailService.sendRestaurantRequestReceived(
         _updatedRequest.email,
         _updatedRequest.name,
         _updatedRequest.restaurantName,
+        _updatedRequest.phone,
+        _updatedRequest.city || undefined,
+        _updatedRequest.state || undefined,
+        _updatedRequest.message || undefined,
       );
     } catch (err) {
       this.logger.error(
@@ -77,11 +80,45 @@ export class RestaurantRequestService {
 
   // ─── Find All (active, non-deleted) ────────────────────────────────────────
 
-  async findAll(): Promise<RestaurantRequestDocument[]> {
-    return this.restaurantRequestModel
-      .find({ isDeleted: false })
-      .sort({ createdAt: -1 })
-      .lean();
+  async findAll(query: {
+    page?: string;
+    limit?: string;
+    status?: string;
+    search?: string;
+  }): Promise<any> {
+    const page = parseInt(query?.page || '1', 10) || 1;
+    const limit = parseInt(query?.limit || '10', 10) || 10;
+    const status = query?.status;
+    const search = query?.search;
+    const skip = (page - 1) * limit;
+
+    const filter: any = { isDeleted: false };
+    if (status) {
+      filter.status = status;
+    }
+    if (search) {
+      filter.name = { $regex: search, $options: 'i' };
+    }
+
+    const [requests, total] = await Promise.all([
+      this.restaurantRequestModel
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      this.restaurantRequestModel.countDocuments(filter),
+    ]);
+
+    return {
+      data: toPlainObject(requests),
+      pagination: {
+        total,
+        page,
+        limit,
+        skip,
+      },
+    };
   }
 
   // ─── Find One ──────────────────────────────────────────────────────────────
@@ -101,10 +138,7 @@ export class RestaurantRequestService {
 
   // ─── Update ────────────────────────────────────────────────────────────────
 
-  async update(
-    id: string,
-    dto: UpdateRestaurantRequestDto,
-  ): Promise<any> {
+  async update(id: string, dto: UpdateRestaurantRequestDto): Promise<any> {
     await this.findOne(id); // throws 404 if not found
 
     // Check email uniqueness if email is being updated
@@ -149,7 +183,6 @@ export class RestaurantRequestService {
     id: string,
     status: RestaurantRequestStatus,
   ): Promise<any> {
-    await this.findOne(id); // throws 404 if not found
     const updated = await this.restaurantRequestModel.findByIdAndUpdate(
       id,
       { $set: { status } },
@@ -158,21 +191,34 @@ export class RestaurantRequestService {
 
     const _plainUpdated = toPlainObject(updated!);
 
-    if (status === RestaurantRequestStatus.APPROVED) {
-      const frontendUrl = this.configService.get<string>('frontendUrl') || 'http://localhost:3000';
-      const setupLink = `${frontendUrl}/setup-account?requestId=${id}`;
-      
+    if (
+      status === RestaurantRequestStatus.APPROVED ||
+      status === RestaurantRequestStatus.CONTACTED
+    ) {
       // Send onboarding approval email (await to guarantee delivery)
       try {
         await this.mailService.sendRestaurantRequestApproved(
           _plainUpdated.email,
           _plainUpdated.name,
           _plainUpdated.restaurantName,
-          setupLink,
         );
       } catch (err) {
         this.logger.error(
           `Failed to send approval email to ${_plainUpdated.email}: ${err.message}`,
+          err.stack,
+        );
+      }
+    } else if (status === RestaurantRequestStatus.DECLINED) {
+      // Send decline email (await to guarantee delivery)
+      try {
+        await this.mailService.sendRestaurantRequestDeclined(
+          _plainUpdated.email,
+          _plainUpdated.name,
+          _plainUpdated.restaurantName,
+        );
+      } catch (err) {
+        this.logger.error(
+          `Failed to send decline email to ${_plainUpdated.email}: ${err.message}`,
           err.stack,
         );
       }

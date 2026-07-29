@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable prettier/prettier */
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -8,20 +9,71 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { toPlainObject } from '../utils/mongoose.util';
 import { UserStatus } from './enums/user-status.enum';
 
+import { Organization } from '../organization/schemas/organization.schema';
+import { Outlet } from '../outlet/schemas/outlet.schema';
+import { MailService } from '../mail/mail.service';
+import { hashPassword } from '../utils/hash.util';
+
 @Injectable()
 export class UserService {
-  constructor(@InjectModel(User.name) private userModel: Model<UserDocument>) {}
+  constructor(
+    @InjectModel(User.name) private userModel: Model<UserDocument>,
+    @InjectModel(Organization.name) private organizationModel: Model<any>,
+    @InjectModel(Outlet.name) private outletModel: Model<any>,
+    private readonly mailService: MailService,
+  ) {}
 
   async create(createUserDto: CreateUserDto): Promise<any> {
+    const plainPassword = createUserDto.password || createUserDto.passwordHash || '';
+    const hashedPassword = plainPassword ? hashPassword(plainPassword) : '';
+
     const created = new this.userModel({
       organizationId: createUserDto.organizationId ?? null,
       outletId: createUserDto.outletId ?? null,
       role: createUserDto.role,
       email: createUserDto.email,
-      passwordHash: createUserDto.passwordHash,
+      passwordHash: hashedPassword,
       status: createUserDto.status ?? UserStatus.ACTIVE,
+      isVerified: true,
     });
     const saved = await created.save();
+
+    // Fetch org and outlet details if they exist
+    let orgName = '';
+    let outletName = '';
+
+    if (
+      createUserDto.organizationId &&
+      isValidObjectId(createUserDto.organizationId)
+    ) {
+      const org = await this.organizationModel
+        .findById(createUserDto.organizationId)
+        .lean()
+        .exec();
+      if (org) orgName = org.name;
+    }
+
+    if (createUserDto.outletId && isValidObjectId(createUserDto.outletId)) {
+      const outlet = await this.outletModel
+        .findById(createUserDto.outletId)
+        .lean()
+        .exec();
+      if (outlet) outletName = outlet.name;
+    }
+
+    try {
+      await this.mailService.sendAccountCreated(
+        createUserDto.email,
+        createUserDto.email,
+        plainPassword || undefined,
+        orgName || undefined,
+        outletName || undefined,
+      );
+    } catch (err) {
+      // Log error but do not fail user creation
+      console.error('Failed to send registration email:', err);
+    }
+
     return toPlainObject(saved);
   }
 
@@ -87,12 +139,22 @@ export class UserService {
       .findOneAndUpdate(
         { _id: id, isDeleted: false },
         {
-          ...(updateUserDto.organizationId !== undefined && { organizationId: updateUserDto.organizationId ?? null }),
-          ...(updateUserDto.outletId !== undefined && { outletId: updateUserDto.outletId ?? null }),
+          ...(updateUserDto.organizationId !== undefined && {
+            organizationId: updateUserDto.organizationId ?? null,
+          }),
+          ...(updateUserDto.outletId !== undefined && {
+            outletId: updateUserDto.outletId ?? null,
+          }),
           ...(updateUserDto.role !== undefined && { role: updateUserDto.role }),
-          ...(updateUserDto.email !== undefined && { email: updateUserDto.email }),
-          ...(updateUserDto.passwordHash !== undefined && { passwordHash: updateUserDto.passwordHash }),
-          ...(updateUserDto.status !== undefined && { status: updateUserDto.status }),
+          ...(updateUserDto.email !== undefined && {
+            email: updateUserDto.email,
+          }),
+          ...(updateUserDto.passwordHash !== undefined && {
+            passwordHash: updateUserDto.passwordHash,
+          }),
+          ...(updateUserDto.status !== undefined && {
+            status: updateUserDto.status,
+          }),
         },
         { new: true },
       )
@@ -154,5 +216,3 @@ export class UserService {
     return toPlainObject(restored);
   }
 }
-
-

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-return */
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable prettier/prettier */
 import {
@@ -10,6 +11,7 @@ import {
   Body,
   HttpCode,
   HttpStatus,
+  Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { RestaurantRequestService } from './restaurant-request.service';
@@ -17,7 +19,6 @@ import { CreateRestaurantRequestDto } from './dto/create-restaurant-request.dto'
 import { UpdateRestaurantRequestDto } from './dto/update-restaurant-request.dto';
 import { RestaurantRequestResponseDto } from './dto/restaurant-request-response.dto';
 import { UpdateRestaurantRequestStatusDto } from './dto/update-restaurant-request-status.dto';
-import { plainToInstance } from 'class-transformer';
 import { ParseObjectIdPipe } from '../utils/parse-object-id.pipe';
 
 @ApiTags('Restaurant Requests')
@@ -36,10 +37,7 @@ export class RestaurantRequestController {
   })
   @ApiResponse({ status: 409, description: 'Email or phone already exists.' })
   async create(@Body() dto: CreateRestaurantRequestDto) {
-    const result = await this.service.create(dto);
-    return plainToInstance(RestaurantRequestResponseDto, result, {
-      excludeExtraneousValues: true,
-    });
+    return this.service.create(dto);
   }
 
   // GET /api/v1/restaurant-requests
@@ -50,11 +48,19 @@ export class RestaurantRequestController {
     description: 'List of all requests.',
     type: [RestaurantRequestResponseDto],
   })
-  async findAll() {
-    const result = await this.service.findAll();
-    return plainToInstance(RestaurantRequestResponseDto, result, {
-      excludeExtraneousValues: true,
+  async findAll(
+    @Query('page') page: string,
+    @Query('limit') limit: string,
+    @Query('status') status: string,
+    @Query('search') search: string,
+  ) {
+    const data = await this.service.findAll({
+      page,
+      limit,
+      status,
+      search,
     });
+    return data;
   }
 
   // GET /api/v1/restaurant-requests/:id
@@ -67,10 +73,7 @@ export class RestaurantRequestController {
   })
   @ApiResponse({ status: 404, description: 'Request not found.' })
   async findOne(@Param('id', ParseObjectIdPipe) id: string) {
-    const result = await this.service.findOne(id);
-    return plainToInstance(RestaurantRequestResponseDto, result, {
-      excludeExtraneousValues: true,
-    });
+    return this.service.findOne(id);
   }
 
   // PATCH /api/v1/restaurant-requests/:id
@@ -87,10 +90,7 @@ export class RestaurantRequestController {
     @Param('id', ParseObjectIdPipe) id: string,
     @Body() dto: UpdateRestaurantRequestDto,
   ) {
-    const result = await this.service.update(id, dto);
-    return plainToInstance(RestaurantRequestResponseDto, result, {
-      excludeExtraneousValues: true,
-    });
+    return this.service.update(id, dto);
   }
 
   // PATCH /api/v1/restaurant-requests/:id/status
@@ -106,10 +106,7 @@ export class RestaurantRequestController {
     @Param('id', ParseObjectIdPipe) id: string,
     @Body() dto: UpdateRestaurantRequestStatusDto,
   ) {
-    const result = await this.service.updateStatus(id, dto.status);
-    return plainToInstance(RestaurantRequestResponseDto, result, {
-      excludeExtraneousValues: true,
-    });
+    return this.service.updateStatus(id, dto.status);
   }
 
   // DELETE /api/v1/restaurant-requests/:id

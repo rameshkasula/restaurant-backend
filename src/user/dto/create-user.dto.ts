@@ -21,8 +21,12 @@ export class CreateUserDto {
   readonly email: string;
 
   @IsString()
-  @IsNotEmpty()
-  readonly passwordHash: string;
+  @IsOptional()
+  readonly passwordHash?: string;
+
+  @IsString()
+  @IsOptional()
+  readonly password?: string;
 
   @IsEnum(UserStatus)
   @IsOptional()
