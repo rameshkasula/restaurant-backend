@@ -19,6 +19,12 @@ export class MenuItem {
   @Prop({ required: true })
   price: number;
 
+  @Prop({ required: true })
+  description: string;
+
+  @Prop({ required: true, default: false })
+  isVeg: boolean;
+
   @Prop({ required: true, default: true })
   isAvailable: boolean;
 
