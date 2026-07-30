@@ -38,7 +38,11 @@ export class OrderService {
     }
 
     if (outletId) {
-      filter.outletId = new Types.ObjectId(outletId);
+      let oid: Types.ObjectId | null = null;
+      try {
+        oid = new Types.ObjectId(outletId);
+      } catch (e) {}
+      filter.outletId = oid ? { $in: [outletId, oid] } : outletId;
     }
 
     const skip = (page - 1) * limit;
@@ -223,9 +227,13 @@ export class OrderService {
     };
 
     if (outletId) {
-      const oid = new Types.ObjectId(outletId);
-      recentFilter.outletId = oid;
-      outletFilter.outletId = oid;
+      let oid: Types.ObjectId | null = null;
+      try {
+        oid = new Types.ObjectId(outletId);
+      } catch (e) {}
+      const allowedIds = oid ? [outletId, oid] : [outletId];
+      recentFilter.outletId = { $in: allowedIds };
+      outletFilter.outletId = { $in: allowedIds };
     }
 
     const start = startDate
@@ -298,7 +306,11 @@ export class OrderService {
     }
 
     if (outletId) {
-      filter.outletId = new Types.ObjectId(outletId);
+      let oid: Types.ObjectId | null = null;
+      try {
+        oid = new Types.ObjectId(outletId);
+      } catch (e) {}
+      filter.outletId = oid ? { $in: [outletId, oid] } : outletId;
     }
 
     const start = startDate
