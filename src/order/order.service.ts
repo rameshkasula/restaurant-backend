@@ -30,11 +30,16 @@ export class OrderService {
     limit = 10,
     startDate?: string,
     endDate?: string,
+    customerId?: string,
   ) {
     const filter: any = {};
 
     if (!includeDeleted) {
       filter.isDeleted = false;
+    }
+
+    if (customerId) {
+      filter.customerId = customerId;
     }
 
     if (outletId) {

@@ -28,6 +28,7 @@ export class OrderController {
     @Query('includeDeleted') includeDeleted?: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
+    @Query('customerId') customerId?: string,
   ) {
     return this.orderService.findAll(
       outletId,
@@ -36,6 +37,7 @@ export class OrderController {
       10,
       startDate,
       endDate,
+      customerId,
     );
   }
 

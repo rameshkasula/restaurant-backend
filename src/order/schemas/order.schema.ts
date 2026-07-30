@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier */
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 import { OrderStatus } from '../enums/order-status.enum';
@@ -42,10 +43,26 @@ export class Order {
   @Prop({ type: Types.ObjectId, ref: 'Outlet', required: true })
   outletId: Types.ObjectId;
 
+  @Prop({ type: Types.ObjectId, ref: 'Customer', required: false })
+  customerId?: Types.ObjectId;
+
   @Prop({ type: [OrderItemSchema], required: true })
   items: OrderItem[];
 
-  @Prop({ required: true, type: String, enum: OrderStatus, default: OrderStatus.PENDING })
+  // table no optional
+  @Prop({ type: Number, required: false })
+  tableNo?: number;
+
+  // note optional
+  @Prop({ type: String, required: false })
+  note?: string;
+
+  @Prop({
+    required: true,
+    type: String,
+    enum: OrderStatus,
+    default: OrderStatus.PENDING,
+  })
   status: OrderStatus;
 
   @Prop({ type: BillSchema, required: true })

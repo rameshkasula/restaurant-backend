@@ -12,6 +12,7 @@ import { OrderModule } from './order/order.module';
 import { RestaurantRequestModule } from './restaurant-request/restaurant-request.module';
 import { MailModule } from './mail/mail.module';
 import { AuthModule } from './auth/auth.module';
+import { CustomerModule } from './customer/customer.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UploadModule } from './upload/upload.module';
 import envConfig from './utils/env';
@@ -46,6 +47,7 @@ import envConfig from './utils/env';
     MailModule,
     AuthModule,
     UploadModule,
+    CustomerModule,
   ],
   controllers: [AppController],
   providers: [

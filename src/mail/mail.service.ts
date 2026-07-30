@@ -7,6 +7,7 @@ import {
   getRestaurantRequestDeclinedTemplate,
   getPasswordResetOtpTemplate,
   getAccountCreatedTemplate,
+  getCustomerLoginOtpTemplate,
 } from './templates/email-templates';
 
 @Injectable()
@@ -106,6 +107,15 @@ export class MailService {
   ): Promise<boolean> {
     const subject = 'Your Account has been Created - TheSmartBills';
     const html = getAccountCreatedTemplate(email, plainPassword, orgName, outletName);
+    return this.sendMail(to, subject, html);
+  }
+
+  /**
+   * Scenario: Customer Login OTP
+   */
+  async sendCustomerLoginOtp(to: string, otp: string): Promise<boolean> {
+    const subject = `Your Customer Login Verification Code - ${otp}`;
+    const html = getCustomerLoginOtpTemplate(otp);
     return this.sendMail(to, subject, html);
   }
 }

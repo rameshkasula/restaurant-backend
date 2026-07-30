@@ -55,11 +55,26 @@ export class CreateOrderDto {
   @IsNotEmpty()
   readonly outletId: string;
 
+  @ApiProperty({ example: '64b1f4c3f5d6f8a1c2b3d4e7', description: 'ID of the customer', required: false })
+  @IsString()
+  @IsOptional()
+  readonly customerId?: string;
+
   @ApiProperty({ type: [OrderItemDto], description: 'List of items in the order' })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => OrderItemDto)
   readonly items: OrderItemDto[];
+
+  @ApiProperty({ example: 5, description: 'Table number', required: false })
+  @IsNumber()
+  @IsOptional()
+  readonly tableNo?: number;
+
+  @ApiProperty({ example: 'No spicy please', description: 'Special notes/instructions', required: false })
+  @IsString()
+  @IsOptional()
+  readonly note?: string;
 
   @ApiProperty({ example: 'PENDING', enum: OrderStatus, required: false })
   @IsEnum(OrderStatus)

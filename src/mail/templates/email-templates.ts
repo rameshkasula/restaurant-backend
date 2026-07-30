@@ -292,3 +292,14 @@ export function getAccountCreatedTemplate(
   `;
   return getBaseTemplate('Account Created - TheSmartBills', content);
 }
+
+export function getCustomerLoginOtpTemplate(otp: string): string {
+  const content = `
+    <h2>Customer Login Verification</h2>
+    <p>Use the following secure One-Time Password (OTP) to log in to your account:</p>
+    <div class="otp-code">${otp}</div>
+    <p>This code is valid for <strong>10 minutes</strong>. Do not share this OTP with anyone.</p>
+  `;
+  return getBaseTemplate('Login Verification Code', content);
+}
+
