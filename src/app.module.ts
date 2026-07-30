@@ -13,6 +13,7 @@ import { RestaurantRequestModule } from './restaurant-request/restaurant-request
 import { MailModule } from './mail/mail.module';
 import { AuthModule } from './auth/auth.module';
 import { MongooseModule } from '@nestjs/mongoose';
+import { UploadModule } from './upload/upload.module';
 import envConfig from './utils/env';
 
 @Module({
@@ -44,6 +45,7 @@ import envConfig from './utils/env';
     RestaurantRequestModule,
     MailModule,
     AuthModule,
+    UploadModule,
   ],
   controllers: [AppController],
   providers: [
