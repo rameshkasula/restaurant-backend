@@ -7,9 +7,9 @@ export class VerifyOtpDto {
   @IsNotEmpty()
   readonly email: string;
 
-  @ApiProperty({ example: '123456', description: '6-digit OTP' })
+  @ApiProperty({ example: '123456', description: '6-digit OTP code' })
   @IsString()
   @IsNotEmpty()
   @Length(6, 6)
-  readonly otp: string;
+  readonly code: string;
 }

@@ -34,7 +34,7 @@ export class MenuItemService {
     if (outletId) {
       filter.outletId = { $in: [outletId, new Types.ObjectId(outletId)] };
     }
-    const items = await this.menuItemModel.find(filter).exec();
+    const items = await this.menuItemModel.collection.find(filter).toArray();
 
     return toPlainObject(items);
   }

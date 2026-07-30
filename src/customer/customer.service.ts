@@ -96,7 +96,7 @@ export class CustomerService {
       throw new BadRequestException("OTP not requested or expired.")
     }
 
-    if (customer.otp !== dto.otp) {
+    if (customer.otp !== dto.code) {
       throw new UnauthorizedException("Invalid OTP code.")
     }
 
