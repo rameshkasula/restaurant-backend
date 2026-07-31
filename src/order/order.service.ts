@@ -10,14 +10,25 @@ import { UpdateOrderDto } from './dto/update-order.dto';
 import dayjs from 'dayjs';
 import { OrderStatus } from './enums/order-status.enum';
 import { toPlainObject } from 'src/utils/mongoose.util';
+import { MenuItem, MenuItemDocument } from '../menu-item/schemas/menu-item.schema';
 
 @Injectable()
 export class OrderService {
   constructor(
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
+    @InjectModel(MenuItem.name) private menuItemModel: Model<MenuItemDocument>,
   ) {}
 
   async create(createOrderDto: CreateOrderDto): Promise<any> {
+    if (createOrderDto.items && createOrderDto.items.length > 0) {
+      for (const item of createOrderDto.items) {
+        await this.menuItemModel.updateOne(
+          { _id: item.menuItemId },
+          { $inc: { stock: -item.quantity } },
+        ).exec();
+      }
+    }
+
     const createdOrder = new this.orderModel(createOrderDto);
     const saved = await createdOrder.save();
     return toPlainObject(saved);
@@ -370,15 +381,55 @@ export class OrderService {
   }
 
   async update(id: string, updateOrderDto: UpdateOrderDto): Promise<any> {
+    const existingOrder = await this.orderModel
+      .findOne({ _id: id, isDeleted: false })
+      .exec();
+    if (!existingOrder) {
+      throw new NotFoundException(`Order with ID ${id} not found`);
+    }
+
+    if (updateOrderDto.items) {
+      const oldItemsMap = new Map<string, number>();
+      for (const item of existingOrder.items) {
+        if (item.menuItemId) {
+          const key = item.menuItemId.toString();
+          oldItemsMap.set(key, (oldItemsMap.get(key) || 0) + item.quantity);
+        }
+      }
+
+      const newItemsMap = new Map<string, number>();
+      for (const item of updateOrderDto.items) {
+        if (item.menuItemId) {
+          const key = item.menuItemId.toString();
+          newItemsMap.set(key, (newItemsMap.get(key) || 0) + item.quantity);
+        }
+      }
+
+      const allMenuItemIds = new Set<string>([
+        ...oldItemsMap.keys(),
+        ...newItemsMap.keys(),
+      ]);
+
+      for (const menuItemId of allMenuItemIds) {
+        const oldQty = oldItemsMap.get(menuItemId) || 0;
+        const newQty = newItemsMap.get(menuItemId) || 0;
+        const diff = newQty - oldQty;
+
+        if (diff !== 0) {
+          await this.menuItemModel.updateOne(
+            { _id: menuItemId },
+            { $inc: { stock: -diff } },
+          ).exec();
+        }
+      }
+    }
+
     const updatedOrder = await this.orderModel
       .findOneAndUpdate({ _id: id, isDeleted: false }, updateOrderDto, {
         new: true,
       })
       .populate('items.menuItemId')
       .exec();
-    if (!updatedOrder) {
-      throw new NotFoundException(`Order with ID ${id} not found`);
-    }
     return toPlainObject(updatedOrder);
   }
 
