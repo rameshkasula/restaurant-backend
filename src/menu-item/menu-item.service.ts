@@ -26,6 +26,12 @@ export class MenuItemService {
     return toPlainObject(saved);
   }
 
+  async bulkCreate(createMenuItemDtos: CreateMenuItemDto[]): Promise<any[]> {
+    const createdMenuItems =
+      await this.menuItemModel.insertMany(createMenuItemDtos);
+    return toPlainObject(createdMenuItems);
+  }
+
   async findAll(outletId?: string, includeDeleted = false): Promise<any[]> {
     const filter: any = {};
     if (!includeDeleted) {

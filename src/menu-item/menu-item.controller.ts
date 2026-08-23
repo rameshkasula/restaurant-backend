@@ -22,6 +22,11 @@ export class MenuItemController {
     return this.menuItemService.create(createMenuItemDto);
   }
 
+  @Post('bulk')
+  bulkCreate(@Body() createMenuItemDtos: CreateMenuItemDto[]) {
+    return this.menuItemService.bulkCreate(createMenuItemDtos);
+  }
+
   @Get()
   @ApiOperation({ summary: 'Get all menu items' })
   @ApiResponse({
