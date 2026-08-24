@@ -104,6 +104,7 @@ async function bootstrap() {
     .addTag('Users')
     .addTag('Menu Items')
     .addTag('Orders')
+    .addTag('Plans', 'Subscription plans management')
     .build();
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);

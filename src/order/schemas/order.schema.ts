@@ -3,6 +3,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 import { OrderStatus } from '../enums/order-status.enum';
 import { PaymentMode } from '../enums/payment-mode.enum';
+import { OrderType } from '../enums/order-type.enum';
 
 export type OrderDocument = Order & Document;
 
@@ -64,6 +65,14 @@ export class Order {
     default: OrderStatus.PENDING,
   })
   status: OrderStatus;
+
+  @Prop({
+    required: true,
+    type: String,
+    enum: OrderType,
+    default: OrderType.DINE_IN,
+  })
+  orderType: OrderType;
 
   @Prop({ type: BillSchema, required: true })
   bill: Bill;

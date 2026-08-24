@@ -34,6 +34,9 @@ export class Outlet {
   @Prop({ required: true, default: false })
   isDeleted: boolean;
 
+  @Prop({ type: Types.ObjectId, ref: 'Plan', default: null })
+  planId: Types.ObjectId | null;
+
   @Prop({
     type: String,
     enum: OutletStatus,

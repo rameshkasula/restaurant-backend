@@ -9,6 +9,7 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import dayjs from 'dayjs';
 import { OrderStatus } from './enums/order-status.enum';
+import { OrderType } from './enums/order-type.enum';
 import { toPlainObject } from 'src/utils/mongoose.util';
 import { MenuItem, MenuItemDocument } from '../menu-item/schemas/menu-item.schema';
 
@@ -42,6 +43,7 @@ export class OrderService {
     startDate?: string,
     endDate?: string,
     customerId?: string,
+    orderType?: OrderType,
   ) {
     const filter: any = {};
 
@@ -51,6 +53,10 @@ export class OrderService {
 
     if (customerId) {
       filter.customerId = customerId;
+    }
+
+    if (orderType) {
+      filter.orderType = orderType;
     }
 
     if (outletId) {

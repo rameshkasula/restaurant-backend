@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { OrderService } from './order.service';
 import { Order } from './schemas/order.schema';
+import { MenuItem } from '../menu-item/schemas/menu-item.schema';
 import dayjs from 'dayjs';
 
 describe('OrderService', () => {
@@ -48,6 +49,14 @@ describe('OrderService', () => {
         {
           provide: getModelToken(Order.name),
           useValue: mockOrderModel,
+        },
+        {
+          provide: getModelToken(MenuItem.name),
+          useValue: {
+            updateOne: jest.fn().mockReturnValue({
+              exec: jest.fn().mockResolvedValue(null),
+            }),
+          },
         },
       ],
     }).compile();

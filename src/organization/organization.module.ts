@@ -7,12 +7,14 @@ import {
   Organization,
   OrganizationSchema,
 } from './schemas/organization.schema';
+import { PlansModule } from '../plans/plans.module';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: Organization.name, schema: OrganizationSchema },
     ]),
+    PlansModule,
   ],
   controllers: [OrganizationController],
   providers: [OrganizationService],

@@ -12,6 +12,7 @@ import { OrderService } from './order.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { OrderType } from './enums/order-type.enum';
 
 @Controller('order')
 export class OrderController {
@@ -29,6 +30,7 @@ export class OrderController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
     @Query('customerId') customerId?: string,
+    @Query('orderType') orderType?: OrderType,
   ) {
     return this.orderService.findAll(
       outletId,
@@ -38,6 +40,7 @@ export class OrderController {
       startDate,
       endDate,
       customerId,
+      orderType,
     );
   }
 

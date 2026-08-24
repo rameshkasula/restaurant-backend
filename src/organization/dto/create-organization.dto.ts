@@ -9,4 +9,8 @@ export class CreateOrganizationDto {
   @IsEnum(OrganizationStatus)
   @IsOptional()
   status?: OrganizationStatus;
+
+  @IsString()
+  @IsOptional()
+  planId?: string;
 }

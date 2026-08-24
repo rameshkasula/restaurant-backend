@@ -30,4 +30,8 @@ export class CreateOutletDto {
   @IsEnum(OutletStatus)
   @IsOptional()
   status?: OutletStatus;
+
+  @IsString()
+  @IsOptional()
+  planId?: string;
 }

@@ -3,6 +3,7 @@ import { IsArray, IsBoolean, IsDate, IsEnum, IsNotEmpty, IsNumber, IsObject, IsO
 import { Type } from 'class-transformer';
 import { OrderStatus } from '../enums/order-status.enum';
 import { PaymentMode } from '../enums/payment-mode.enum';
+import { OrderType } from '../enums/order-type.enum';
 
 export class OrderItemDto {
   @ApiProperty({ example: '64b1f4c3f5d6f8a1c2b3d4e5', description: 'ID of the menu item' })
@@ -80,6 +81,11 @@ export class CreateOrderDto {
   @IsEnum(OrderStatus)
   @IsOptional()
   readonly status?: OrderStatus;
+
+  @ApiProperty({ example: 'DINE_IN', enum: OrderType, required: false })
+  @IsEnum(OrderType)
+  @IsOptional()
+  readonly orderType?: OrderType;
 
   @ApiProperty({ type: BillDto, description: 'Bill details' })
   @IsObject()

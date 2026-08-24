@@ -15,6 +15,7 @@ import { AuthModule } from './auth/auth.module';
 import { CustomerModule } from './customer/customer.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UploadModule } from './upload/upload.module';
+import { PlansModule } from './plans/plans.module';
 import envConfig from './utils/env';
 
 @Module({
@@ -48,6 +49,7 @@ import envConfig from './utils/env';
     AuthModule,
     UploadModule,
     CustomerModule,
+    PlansModule,
   ],
   controllers: [AppController],
   providers: [

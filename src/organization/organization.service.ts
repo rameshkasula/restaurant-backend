@@ -7,21 +7,29 @@ import {
   OrganizationDocument,
 } from './schemas/organization.schema';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
+import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { toPlainObject } from '../utils/mongoose.util';
 import { OrganizationStatus } from './enums/organization-status.enum';
+import { PlansService } from '../plans/plans.service';
 
 @Injectable()
 export class OrganizationService {
   constructor(
     @InjectModel(Organization.name)
     private readonly organizationModel: Model<OrganizationDocument>,
+    private readonly plansService: PlansService,
   ) {}
 
   async create(
     createOrganizationDto: CreateOrganizationDto,
   ): Promise<any> {
+    if (createOrganizationDto.planId) {
+      await this.plansService.findOne(createOrganizationDto.planId);
+    }
+
     const newOrg = new this.organizationModel({
       name: createOrganizationDto.name,
+      planId: createOrganizationDto.planId || null,
       status: createOrganizationDto.status || undefined,
     });
     const saved = await newOrg.save();
@@ -46,14 +54,22 @@ export class OrganizationService {
     return toPlainObject(org);
   }
 
-  async update(id: string, updateDto: any): Promise<any> {
+  async update(id: string, updateDto: UpdateOrganizationDto): Promise<any> {
     const org = await this.findOne(id); // Throws 404 if not found or soft-deleted
+
+    if (updateDto.planId) {
+      await this.plansService.findOne(updateDto.planId);
+    }
 
     const updated = await this.organizationModel
       .findByIdAndUpdate(
         id,
         {
           name: updateDto.name !== undefined ? updateDto.name : org.name,
+          planId:
+            updateDto.planId !== undefined
+              ? updateDto.planId || null
+              : org.planId,
           status: updateDto.status !== undefined ? updateDto.status : org.status,
         },
         { returnDocument: 'after' },

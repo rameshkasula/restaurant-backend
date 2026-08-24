@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
 import { OrganizationStatus } from '../enums/organization-status.enum';
 
 export type OrganizationDocument = HydratedDocument<Organization>;
@@ -11,6 +11,9 @@ export class Organization {
 
   @Prop({ required: true, default: false })
   isDeleted: boolean;
+
+  @Prop({ type: Types.ObjectId, ref: 'Plan', default: null })
+  planId: Types.ObjectId | null;
 
   @Prop({
     type: String,

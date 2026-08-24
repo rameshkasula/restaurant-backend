@@ -11,6 +11,7 @@ import { Outlet, OutletDocument } from './schemas/outlet.schema';
 import { CreateOutletDto } from './dto/create-outlet.dto';
 import { UpdateOutletDto } from './dto/update-outlet.dto';
 import { OrganizationService } from '../organization/organization.service';
+import { PlansService } from '../plans/plans.service';
 import { toPlainObject } from '../utils/mongoose.util';
 import { OutletStatus } from './enums/outlet-status.enum';
 
@@ -20,11 +21,16 @@ export class OutletService {
     @InjectModel(Outlet.name)
     private readonly outletModel: Model<OutletDocument>,
     private readonly organizationService: OrganizationService,
+    private readonly plansService: PlansService,
   ) {}
 
   async create(createOutletDto: CreateOutletDto): Promise<any> {
     if (createOutletDto.organizationId) {
       await this.organizationService.findOne(createOutletDto.organizationId);
+    }
+
+    if (createOutletDto.planId) {
+      await this.plansService.findOne(createOutletDto.planId);
     }
 
     const newOutlet = new this.outletModel({
@@ -34,6 +40,7 @@ export class OutletService {
       isCustomerapp: createOutletDto.isCustomerapp ?? false,
       gstin: createOutletDto.gstin || null,
       pan: createOutletDto.pan || null,
+      planId: createOutletDto.planId || null,
       status: createOutletDto.status || undefined,
     });
 
@@ -110,6 +117,10 @@ export class OutletService {
       await this.organizationService.findOne(updateOutletDto.organizationId);
     }
 
+    if (updateOutletDto.planId) {
+      await this.plansService.findOne(updateOutletDto.planId);
+    }
+
     const updated = await this.outletModel
       .findByIdAndUpdate(
         id,
@@ -129,6 +140,10 @@ export class OutletService {
             updateOutletDto.pan !== undefined
               ? updateOutletDto.pan || null
               : outlet.pan,
+          planId:
+            updateOutletDto.planId !== undefined
+              ? updateOutletDto.planId || null
+              : outlet.planId,
           status:
             updateOutletDto.status !== undefined
               ? updateOutletDto.status

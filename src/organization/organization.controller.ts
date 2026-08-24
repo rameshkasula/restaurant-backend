@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { OrganizationService } from './organization.service';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
+import { UpdateOrganizationDto } from './dto/update-organization.dto';
 
 @Controller('organization')
 export class OrganizationController {
@@ -37,7 +38,7 @@ export class OrganizationController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateDto: any) {
+  update(@Param('id') id: string, @Body() updateDto: UpdateOrganizationDto) {
     return this.organizationService.update(id, updateDto);
   }
 

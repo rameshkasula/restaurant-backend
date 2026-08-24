@@ -30,4 +30,8 @@ export class UpdateOutletDto {
   @IsEnum(OutletStatus)
   @IsOptional()
   status?: OutletStatus;
+
+  @IsString()
+  @IsOptional()
+  planId?: string;
 }
