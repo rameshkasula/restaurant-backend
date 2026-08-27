@@ -27,6 +27,14 @@ export class CreateMenuItemDto {
   @IsNotEmpty()
   readonly price: number;
 
+  @IsString()
+  @IsNotEmpty()
+  readonly description: string;
+
+  @IsBoolean()
+  @IsOptional()
+  readonly isVeg?: boolean;
+
   @IsBoolean()
   @IsOptional()
   readonly isAvailable?: boolean;

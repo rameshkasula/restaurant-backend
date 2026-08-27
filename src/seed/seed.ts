@@ -10,12 +10,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { hashPassword } from '../utils/hash.util';
 import { RestaurantRequestSchema } from '../restaurant-request/schemas/restaurant-request.schema';
+import * as dotenv from 'dotenv';
+
+dotenv.config();
 
 async function runSeed() {
   // ── 1. Connect ──────────────────────────────────────────────────────────────
   const envPath = path.resolve(process.cwd(), '.env');
-  let mongoUrl =
-    'mongodb+srv://zentra421_db_user:vQv3TpoLlNhmlEza@cluster0.tfgcuuh.mongodb.net/restroos?appName=Cluster0';
+  let mongoUrl = process.env.MONGO_URL as string;
+
   if (fs.existsSync(envPath)) {
     const envConfig = fs.readFileSync(envPath, 'utf-8');
     const match = envConfig.match(/MONGO_URL=['"]?([^'"]+)['"]?/);
@@ -25,6 +28,9 @@ async function runSeed() {
   console.log('Connecting to MongoDB at:', mongoUrl);
   await mongoose.connect(mongoUrl);
   console.log('Connected to MongoDB');
+
+  const superAdminEmail = process.env.SUPER_ADMIN_EMAIL;
+  const superAdminPassword = process.env.SUPER_ADMIN_PASSWORD;
 
   // ── 2. Register Models ──────────────────────────────────────────────────────
   const OrganizationModel = mongoose.model('Organization', OrganizationSchema);
@@ -48,8 +54,8 @@ async function runSeed() {
   console.log('Seeding Super Admin user...');
   const superAdmin = await UserModel.create({
     role: UserRole.SUPER_ADMIN,
-    email: 'superadmin@thesmartbills.com',
-    passwordHash: hashPassword('SuperAdmin@9500'),
+    email: superAdminEmail,
+    passwordHash: hashPassword(superAdminPassword as string),
     isDeleted: false,
     isVerified: true,
   });
