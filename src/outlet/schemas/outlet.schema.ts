@@ -2,6 +2,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 import { OutletStatus } from '../enums/outlet-status.enum';
+import { DEFAULT_OUTLET_CATEGORIES } from '../constants/outlet.constants';
 
 export type OutletDocument = HydratedDocument<Outlet>;
 
@@ -43,6 +44,9 @@ export class Outlet {
     default: OutletStatus.ACTIVE,
   })
   status: OutletStatus;
+
+  @Prop({ type: [String], default: DEFAULT_OUTLET_CATEGORIES })
+  categories: string[];
 }
 
 export const OutletSchema = SchemaFactory.createForClass(Outlet);

@@ -1,5 +1,5 @@
 /* eslint-disable prettier/prettier */
-import { IsNotEmpty, IsOptional, IsString, IsBoolean, IsEnum } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsBoolean, IsEnum, IsArray } from 'class-validator';
 import { OutletStatus } from '../enums/outlet-status.enum';
 
 export class CreateOutletDto {
@@ -34,4 +34,9 @@ export class CreateOutletDto {
   @IsString()
   @IsOptional()
   planId?: string;
+
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  categories?: string[];
 }

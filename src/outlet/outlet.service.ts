@@ -42,6 +42,7 @@ export class OutletService {
       pan: createOutletDto.pan || null,
       planId: createOutletDto.planId || null,
       status: createOutletDto.status || undefined,
+      categories: createOutletDto.categories !== undefined ? createOutletDto.categories : undefined,
     });
 
     const saved = await newOutlet.save();
@@ -148,6 +149,10 @@ export class OutletService {
             updateOutletDto.status !== undefined
               ? updateOutletDto.status
               : outlet.status,
+          categories:
+            updateOutletDto.categories !== undefined
+              ? updateOutletDto.categories
+              : outlet.categories,
         },
         { returnDocument: 'after' },
       )
