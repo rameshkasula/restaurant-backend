@@ -18,4 +18,10 @@ export default () => ({
     superAdminPassword: process.env.SUPER_ADMIN_PASSWORD,
     superAdminEmail: process.env.SUPER_ADMIN_EMAIL,
   },
+  redis: {
+    host: process.env.REDIS_HOST,
+    port: parseInt(process.env.REDIS_PORT || '6379', 10),
+    username: process.env.REDIS_USERNAME || 'default',
+    password: process.env.REDIS_PASSWORD,
+  },
 });

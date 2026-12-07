@@ -1,0 +1,11 @@
+{
+  "remoteName": "origin",
+  "projects": [
+    {
+      "id": "prj_RCKW3cdjrl2e4l8rWeJh5T7MGt1x",
+      "name": "restaurant-backend",
+      "directory": ".",
+      "orgId": "team_4jF3uw2CGJ8D119e858md9S6"
+    }
+  ]
+}
