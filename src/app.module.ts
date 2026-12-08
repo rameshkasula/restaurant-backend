@@ -17,6 +17,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { UploadModule } from './upload/upload.module';
 import { PlansModule } from './plans/plans.module';
 import { RedisModule } from './redis/redis.module';
+import { OutboxModule } from './outbox/outbox.module';
 import envConfig from './utils/env';
 import { validateEnv } from './utils/env.validation';
 
@@ -43,6 +44,7 @@ import { validateEnv } from './utils/env.validation';
       },
     ]),
     RedisModule,
+    OutboxModule,
     UserModule,
     OrganizationModule,
     OutletModule,

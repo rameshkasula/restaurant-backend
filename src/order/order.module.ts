@@ -7,6 +7,7 @@ import {
   MenuItem,
   MenuItemSchema,
 } from '../menu-item/schemas/menu-item.schema';
+import { OutboxModule } from '../outbox/outbox.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import {
       { name: Order.name, schema: OrderSchema },
       { name: MenuItem.name, schema: MenuItemSchema },
     ]),
+    OutboxModule,
   ],
   controllers: [OrderController],
   providers: [OrderService],

@@ -159,6 +159,23 @@ export class RedisService implements OnModuleDestroy {
     return fresh;
   }
 
+  async publish(channel: string, message: unknown): Promise<boolean> {
+    if (!this.isAvailable() || !this.client) {
+      return false;
+    }
+    try {
+      const payload =
+        typeof message === 'string' ? message : JSON.stringify(message);
+      await this.client.publish(channel, payload);
+      return true;
+    } catch (err) {
+      this.logger.warn(
+        `Redis PUBLISH failed for channel "${channel}": ${(err as Error).message}`,
+      );
+      return false;
+    }
+  }
+
   async onModuleDestroy(): Promise<void> {
     if (!this.client) {
       return;
