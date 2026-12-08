@@ -11,6 +11,12 @@ import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { toPlainObject } from '../utils/mongoose.util';
 import { OrganizationStatus } from './enums/organization-status.enum';
 import { PlansService } from '../plans/plans.service';
+import { RedisService } from '../redis/redis.service';
+import {
+  CACHE_PREFIX,
+  CACHE_TTL,
+  buildCacheKey,
+} from '../redis/redis.constants';
 
 @Injectable()
 export class OrganizationService {
@@ -18,7 +24,16 @@ export class OrganizationService {
     @InjectModel(Organization.name)
     private readonly organizationModel: Model<OrganizationDocument>,
     private readonly plansService: PlansService,
+    private readonly redisService: RedisService,
   ) {}
+
+  private async invalidateCache(): Promise<void> {
+    await Promise.all([
+      this.redisService.delByPattern(`${CACHE_PREFIX.ORGANIZATIONS}:*`),
+      this.redisService.delByPattern(`${CACHE_PREFIX.OUTLETS}:list:*`),
+      this.redisService.delByPattern(`${CACHE_PREFIX.AUTH_PROFILE}:*`),
+    ]);
+  }
 
   async create(
     createOrganizationDto: CreateOrganizationDto,
@@ -33,25 +48,51 @@ export class OrganizationService {
       status: createOrganizationDto.status || undefined,
     });
     const saved = await newOrg.save();
+    await this.invalidateCache();
     return toPlainObject(saved);
   }
 
   async findAll(includeDeleted = false): Promise<any[]> {
-    const query = includeDeleted ? {} : { isDeleted: false };
-    const orgs = await this.organizationModel.find(query).lean().exec();
-    return toPlainObject(orgs);
+    const cacheKey = buildCacheKey(
+      CACHE_PREFIX.ORGANIZATIONS,
+      'list',
+      includeDeleted,
+    );
+    return this.redisService.getOrSet(
+      cacheKey,
+      CACHE_TTL.ORGANIZATIONS,
+      async () => {
+        const query = includeDeleted ? {} : { isDeleted: false };
+        const orgs = await this.organizationModel.find(query).lean().exec();
+        return toPlainObject(orgs);
+      },
+    );
   }
 
   async findOne(id: string, includeDeleted = false): Promise<any> {
     if (!isValidObjectId(id)) {
       throw new NotFoundException(`Organization with ID ${id} not found`);
     }
-    const query = includeDeleted ? { _id: id } : { _id: id, isDeleted: false };
-    const org = await this.organizationModel.findOne(query).lean().exec();
-    if (!org) {
-      throw new NotFoundException(`Organization with ID ${id} not found`);
-    }
-    return toPlainObject(org);
+    const cacheKey = buildCacheKey(
+      CACHE_PREFIX.ORGANIZATIONS,
+      'id',
+      id,
+      includeDeleted,
+    );
+    return this.redisService.getOrSet(
+      cacheKey,
+      CACHE_TTL.ORGANIZATIONS,
+      async () => {
+        const query = includeDeleted
+          ? { _id: id }
+          : { _id: id, isDeleted: false };
+        const org = await this.organizationModel.findOne(query).lean().exec();
+        if (!org) {
+          throw new NotFoundException(`Organization with ID ${id} not found`);
+        }
+        return toPlainObject(org);
+      },
+    );
   }
 
   async update(id: string, updateDto: UpdateOrganizationDto): Promise<any> {
@@ -80,6 +121,7 @@ export class OrganizationService {
     if (!updated) {
       throw new NotFoundException(`Organization with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(updated);
   }
 
@@ -103,6 +145,7 @@ export class OrganizationService {
     if (!updated) {
       throw new NotFoundException(`Organization with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(updated);
   }
 
@@ -111,6 +154,7 @@ export class OrganizationService {
     await this.organizationModel
       .findByIdAndUpdate(id, { isDeleted: true })
       .exec();
+    await this.invalidateCache();
     return { message: `Organization with ID ${id} has been soft deleted` };
   }
 
@@ -126,6 +170,7 @@ export class OrganizationService {
     if (!restored) {
       throw new NotFoundException(`Organization with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(restored);
   }
 }

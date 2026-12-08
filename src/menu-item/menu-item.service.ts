@@ -11,6 +11,12 @@ import { UpdateMenuItemDto } from './dto/update-menu-item.dto';
 import { MenuItemStatus } from './enums/menu-item-status.enum';
 import { toPlainObject } from '../utils/mongoose.util';
 import { Logger } from '@nestjs/common';
+import { RedisService } from '../redis/redis.service';
+import {
+  CACHE_PREFIX,
+  CACHE_TTL,
+  buildCacheKey,
+} from '../redis/redis.constants';
 
 @Injectable()
 export class MenuItemService {
@@ -18,41 +24,69 @@ export class MenuItemService {
   constructor(
     @InjectModel(MenuItem.name)
     private readonly menuItemModel: Model<MenuItemDocument>,
+    private readonly redisService: RedisService,
   ) {}
+
+  private async invalidateCache(): Promise<void> {
+    await this.redisService.delByPattern(`${CACHE_PREFIX.MENU_ITEMS}:*`);
+  }
 
   async create(createMenuItemDto: CreateMenuItemDto): Promise<any> {
     const createdMenuItem = new this.menuItemModel(createMenuItemDto);
     const saved = await createdMenuItem.save();
+    await this.invalidateCache();
     return toPlainObject(saved);
   }
 
   async bulkCreate(createMenuItemDtos: CreateMenuItemDto[]): Promise<any[]> {
     const createdMenuItems =
       await this.menuItemModel.insertMany(createMenuItemDtos);
+    await this.invalidateCache();
     return toPlainObject(createdMenuItems);
   }
 
   async findAll(outletId?: string, includeDeleted = false): Promise<any[]> {
-    const filter: any = {};
-    if (!includeDeleted) {
-      filter.isDeleted = false;
-    }
-    if (outletId) {
-      filter.outletId = { $in: [outletId, new Types.ObjectId(outletId)] };
-    }
-    const items = await this.menuItemModel.collection.find(filter).toArray();
+    const cacheKey = buildCacheKey(
+      CACHE_PREFIX.MENU_ITEMS,
+      'list',
+      outletId,
+      includeDeleted,
+    );
+    return this.redisService.getOrSet(
+      cacheKey,
+      CACHE_TTL.MENU_ITEMS,
+      async () => {
+        const filter: any = {};
+        if (!includeDeleted) {
+          filter.isDeleted = false;
+        }
+        if (outletId) {
+          filter.outletId = { $in: [outletId, new Types.ObjectId(outletId)] };
+        }
+        const items = await this.menuItemModel.collection
+          .find(filter)
+          .toArray();
 
-    return toPlainObject(items);
+        return toPlainObject(items);
+      },
+    );
   }
 
   async findOne(id: string): Promise<any> {
-    const menuItem = await this.menuItemModel
-      .findOne({ _id: id, isDeleted: false })
-      .exec();
-    if (!menuItem) {
-      throw new NotFoundException(`MenuItem with ID ${id} not found`);
-    }
-    return toPlainObject(menuItem);
+    const cacheKey = buildCacheKey(CACHE_PREFIX.MENU_ITEMS, 'id', id);
+    return this.redisService.getOrSet(
+      cacheKey,
+      CACHE_TTL.MENU_ITEMS,
+      async () => {
+        const menuItem = await this.menuItemModel
+          .findOne({ _id: id, isDeleted: false })
+          .exec();
+        if (!menuItem) {
+          throw new NotFoundException(`MenuItem with ID ${id} not found`);
+        }
+        return toPlainObject(menuItem);
+      },
+    );
   }
 
   async update(id: string, updateMenuItemDto: UpdateMenuItemDto): Promise<any> {
@@ -64,6 +98,7 @@ export class MenuItemService {
     if (!updatedMenuItem) {
       throw new NotFoundException(`MenuItem with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(updatedMenuItem);
   }
 
@@ -78,6 +113,7 @@ export class MenuItemService {
     if (!updatedMenuItem) {
       throw new NotFoundException(`MenuItem with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(updatedMenuItem);
   }
 
@@ -88,6 +124,7 @@ export class MenuItemService {
     if (!menuItem) {
       throw new NotFoundException(`MenuItem with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return { message: `MenuItem with ID ${id} has been soft deleted` };
   }
 
@@ -102,6 +139,7 @@ export class MenuItemService {
     if (!menuItem) {
       throw new NotFoundException(`Deleted MenuItem with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(menuItem);
   }
 }

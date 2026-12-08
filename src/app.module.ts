@@ -16,13 +16,16 @@ import { CustomerModule } from './customer/customer.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UploadModule } from './upload/upload.module';
 import { PlansModule } from './plans/plans.module';
+import { RedisModule } from './redis/redis.module';
 import envConfig from './utils/env';
+import { validateEnv } from './utils/env.validation';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       load: [envConfig],
+      validate: validateEnv,
     }),
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
@@ -39,6 +42,7 @@ import envConfig from './utils/env';
         limit: 60,    // max 60 requests per window
       },
     ]),
+    RedisModule,
     UserModule,
     OrganizationModule,
     OutletModule,

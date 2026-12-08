@@ -19,6 +19,12 @@ import { UpdateRestaurantRequestDto } from './dto/update-restaurant-request.dto'
 import { MailService } from '../mail/mail.service';
 import { RestaurantRequestStatus } from './enums/restaurant-request-status.enum';
 import { toPlainObject } from '../utils/mongoose.util';
+import { RedisService } from '../redis/redis.service';
+import {
+  CACHE_PREFIX,
+  CACHE_TTL,
+  buildCacheKey,
+} from '../redis/redis.constants';
 
 @Injectable()
 export class RestaurantRequestService {
@@ -29,7 +35,14 @@ export class RestaurantRequestService {
     private readonly restaurantRequestModel: Model<RestaurantRequestDocument>,
     private readonly mailService: MailService,
     private readonly configService: ConfigService,
+    private readonly redisService: RedisService,
   ) {}
+
+  private async invalidateCache(): Promise<void> {
+    await this.redisService.delByPattern(
+      `${CACHE_PREFIX.RESTAURANT_REQUESTS}:*`,
+    );
+  }
 
   // ─── Create ────────────────────────────────────────────────────────────────
 
@@ -55,6 +68,7 @@ export class RestaurantRequestService {
     }
 
     const request = await this.restaurantRequestModel.create(dto);
+    await this.invalidateCache();
 
     const _updatedRequest = toPlainObject(request);
 
@@ -92,48 +106,74 @@ export class RestaurantRequestService {
     const search = query?.search;
     const skip = (page - 1) * limit;
 
-    const filter: any = { isDeleted: false };
-    if (status) {
-      filter.status = status;
-    }
-    if (search) {
-      filter.name = { $regex: search, $options: 'i' };
-    }
+    const cacheKey = buildCacheKey(
+      CACHE_PREFIX.RESTAURANT_REQUESTS,
+      'list',
+      page,
+      limit,
+      status,
+      search,
+    );
 
-    const [requests, total] = await Promise.all([
-      this.restaurantRequestModel
-        .find(filter)
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-      this.restaurantRequestModel.countDocuments(filter),
-    ]);
+    return this.redisService.getOrSet(
+      cacheKey,
+      CACHE_TTL.RESTAURANT_REQUESTS,
+      async () => {
+        const filter: any = { isDeleted: false };
+        if (status) {
+          filter.status = status;
+        }
+        if (search) {
+          filter.name = { $regex: search, $options: 'i' };
+        }
 
-    return {
-      data: toPlainObject(requests),
-      pagination: {
-        total,
-        page,
-        limit,
-        skip,
+        const [requests, total] = await Promise.all([
+          this.restaurantRequestModel
+            .find(filter)
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean(),
+          this.restaurantRequestModel.countDocuments(filter),
+        ]);
+
+        return {
+          data: toPlainObject(requests),
+          pagination: {
+            total,
+            page,
+            limit,
+            skip,
+          },
+        };
       },
-    };
+    );
   }
 
   // ─── Find One ──────────────────────────────────────────────────────────────
 
   async findOne(id: string): Promise<any> {
-    const request = await this.restaurantRequestModel.findOne({
-      _id: id,
-      isDeleted: false,
-    });
-    if (!request) {
-      throw new NotFoundException(
-        `Restaurant request with ID "${id}" not found.`,
-      );
-    }
-    return toPlainObject(request);
+    const cacheKey = buildCacheKey(
+      CACHE_PREFIX.RESTAURANT_REQUESTS,
+      'id',
+      id,
+    );
+    return this.redisService.getOrSet(
+      cacheKey,
+      CACHE_TTL.RESTAURANT_REQUESTS,
+      async () => {
+        const request = await this.restaurantRequestModel.findOne({
+          _id: id,
+          isDeleted: false,
+        });
+        if (!request) {
+          throw new NotFoundException(
+            `Restaurant request with ID "${id}" not found.`,
+          );
+        }
+        return toPlainObject(request);
+      },
+    );
   }
 
   // ─── Update ────────────────────────────────────────────────────────────────
@@ -174,6 +214,7 @@ export class RestaurantRequestService {
       { $set: dto },
       { new: true },
     );
+    await this.invalidateCache();
     return toPlainObject(updated!);
   }
 
@@ -188,6 +229,7 @@ export class RestaurantRequestService {
       { $set: { status } },
       { new: true },
     );
+    await this.invalidateCache();
 
     const _plainUpdated = toPlainObject(updated!);
 
@@ -234,6 +276,7 @@ export class RestaurantRequestService {
     await this.restaurantRequestModel.findByIdAndUpdate(id, {
       $set: { isDeleted: true },
     });
+    await this.invalidateCache();
     return { message: `Restaurant request "${id}" deleted successfully.` };
   }
 }

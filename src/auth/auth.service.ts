@@ -19,6 +19,12 @@ import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { ResetPasswordDto } from './dto/forgot-password.dto';
 import { hashPassword } from '../utils/hash.util';
 import { toPlainObject } from '../utils/mongoose.util';
+import { RedisService } from '../redis/redis.service';
+import {
+  CACHE_PREFIX,
+  CACHE_TTL,
+  buildCacheKey,
+} from '../redis/redis.constants';
 
 @Injectable()
 export class AuthService {
@@ -31,6 +37,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly mailService: MailService,
+    private readonly redisService: RedisService,
   ) {
     this.accessSecret =
       this.configService.get<string>('ACCESS_TOKEN_SECRET') ||
@@ -73,6 +80,7 @@ export class AuthService {
     });
 
     const saved = await createdUser.save();
+    await this.redisService.delByPattern(`${CACHE_PREFIX.USERS}:*`);
     return {
       message: 'User registered successfully. Please verify your OTP.',
       user: toPlainObject(saved),
@@ -271,22 +279,35 @@ export class AuthService {
     user.otp = null;
     user.otpExpiry = null;
     await user.save();
+    await Promise.all([
+      this.redisService.del(
+        buildCacheKey(CACHE_PREFIX.AUTH_PROFILE, user._id.toString()),
+      ),
+      this.redisService.delByPattern(`${CACHE_PREFIX.USERS}:*`),
+    ]);
 
     return { message: 'OTP verified successfully' };
   }
 
   async getUserProfile(userId: string): Promise<any> {
-    const user = await this.userModel
-      .findById(userId)
-      .populate('organizationId')
-      .populate('outletId')
-      .exec();
+    const cacheKey = buildCacheKey(CACHE_PREFIX.AUTH_PROFILE, userId);
+    return this.redisService.getOrSet(
+      cacheKey,
+      CACHE_TTL.AUTH_PROFILE,
+      async () => {
+        const user = await this.userModel
+          .findById(userId)
+          .populate('organizationId')
+          .populate('outletId')
+          .exec();
 
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
+        if (!user) {
+          throw new NotFoundException('User not found');
+        }
 
-    return toPlainObject(user);
+        return toPlainObject(user);
+      },
+    );
   }
 
   async forgotPassword(email: string): Promise<{ message: string }> {
@@ -379,6 +400,9 @@ export class AuthService {
     // Revoke all existing refresh sessions to log out of all devices
     user.refreshTokens = [];
     await user.save();
+    await this.redisService.del(
+      buildCacheKey(CACHE_PREFIX.AUTH_PROFILE, user._id.toString()),
+    );
 
     return { message: 'Password has been updated successfully' };
   }

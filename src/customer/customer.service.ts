@@ -16,6 +16,12 @@ import { VerifyOtpDto } from "./dto/verify-otp.dto"
 import { UpdateCustomerDto } from "./dto/update-customer.dto"
 import { MailService } from "../mail/mail.service"
 import { toPlainObject } from "../utils/mongoose.util"
+import { RedisService } from "../redis/redis.service"
+import {
+  CACHE_PREFIX,
+  CACHE_TTL,
+  buildCacheKey,
+} from "../redis/redis.constants"
 
 @Injectable()
 export class CustomerService {
@@ -28,6 +34,7 @@ export class CustomerService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly mailService: MailService,
+    private readonly redisService: RedisService,
   ) {
     this.accessSecret =
       this.configService.get<string>("ACCESS_TOKEN_SECRET") ||
@@ -142,11 +149,21 @@ export class CustomerService {
   }
 
   async getProfile(id: string) {
-    const customer = await this.customerModel.findOne({ _id: id, isDeleted: false })
-    if (!customer) {
-      throw new NotFoundException("Customer not found.")
-    }
-    return toPlainObject(customer)
+    const cacheKey = buildCacheKey(CACHE_PREFIX.CUSTOMERS, "id", id)
+    return this.redisService.getOrSet(
+      cacheKey,
+      CACHE_TTL.CUSTOMERS,
+      async () => {
+        const customer = await this.customerModel.findOne({
+          _id: id,
+          isDeleted: false,
+        })
+        if (!customer) {
+          throw new NotFoundException("Customer not found.")
+        }
+        return toPlainObject(customer)
+      },
+    )
   }
 
   async updateProfile(id: string, dto: UpdateCustomerDto) {
@@ -159,6 +176,9 @@ export class CustomerService {
     if (dto.phone !== undefined) customer.phone = dto.phone
 
     const saved = await customer.save()
+    await this.redisService.del(
+      buildCacheKey(CACHE_PREFIX.CUSTOMERS, "id", id),
+    )
     return toPlainObject(saved)
   }
 
@@ -170,6 +190,9 @@ export class CustomerService {
 
     customer.isDeleted = true
     await customer.save()
+    await this.redisService.del(
+      buildCacheKey(CACHE_PREFIX.CUSTOMERS, "id", id),
+    )
     return {
       message: "Customer account successfully deleted.",
     }

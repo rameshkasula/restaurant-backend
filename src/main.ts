@@ -125,4 +125,9 @@ async function bootstrap() {
     `Environment: ${configService.get<string>('NODE_ENV') ?? 'development'}`,
   );
 }
-bootstrap();
+bootstrap().catch((error: unknown) => {
+  const logger = new Logger('Bootstrap');
+  const message = error instanceof Error ? error.message : String(error);
+  logger.error(message);
+  process.exit(1);
+});

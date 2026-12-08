@@ -2,6 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { UserService } from './user.service';
 import { User } from './schemas/user.schema';
+import { Organization } from '../organization/schemas/organization.schema';
+import { Outlet } from '../outlet/schemas/outlet.schema';
+import { MailService } from '../mail/mail.service';
+import { RedisService } from '../redis/redis.service';
 
 const mockUser = (
   id = '60d5ecb862d512a8a816174a',
@@ -41,6 +45,28 @@ describe('UserService', () => {
         {
           provide: getModelToken(User.name),
           useValue: mockUserModel,
+        },
+        {
+          provide: getModelToken(Organization.name),
+          useValue: { findById: jest.fn() },
+        },
+        {
+          provide: getModelToken(Outlet.name),
+          useValue: { findById: jest.fn() },
+        },
+        {
+          provide: MailService,
+          useValue: { sendAccountCreated: jest.fn() },
+        },
+        {
+          provide: RedisService,
+          useValue: {
+            getOrSet: jest.fn(
+              (_key: string, _ttl: number, fn: () => Promise<any>) => fn(),
+            ),
+            del: jest.fn().mockResolvedValue(undefined),
+            delByPattern: jest.fn().mockResolvedValue(undefined),
+          },
         },
       ],
     }).compile();

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable prettier/prettier */
 import { Types } from 'mongoose';
 
@@ -27,7 +28,7 @@ export function toPlainObject<T = any>(doc: any): T {
     if (doc instanceof Types.ObjectId) {
       return doc.toString() as any;
     }
-    
+
     // Check if it's a Date, return as-is or serialized
     if (doc instanceof Date) {
       return doc as any;

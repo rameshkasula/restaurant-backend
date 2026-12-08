@@ -4,6 +4,8 @@ import { OutletService } from './outlet.service';
 import { getModelToken } from '@nestjs/mongoose';
 import { Outlet } from './schemas/outlet.schema';
 import { OrganizationService } from '../organization/organization.service';
+import { PlansService } from '../plans/plans.service';
+import { RedisService } from '../redis/redis.service';
 import { NotFoundException } from '@nestjs/common';
 
 const mockOutlet = (
@@ -93,6 +95,22 @@ describe('OutletService', () => {
         {
           provide: OrganizationService,
           useValue: mockOrganizationService,
+        },
+        {
+          provide: PlansService,
+          useValue: {
+            findOne: jest.fn().mockResolvedValue({ _id: 'plan-1' }),
+          },
+        },
+        {
+          provide: RedisService,
+          useValue: {
+            getOrSet: jest.fn(
+              (_key: string, _ttl: number, fn: () => Promise<any>) => fn(),
+            ),
+            del: jest.fn().mockResolvedValue(undefined),
+            delByPattern: jest.fn().mockResolvedValue(undefined),
+          },
         },
       ],
     }).compile();

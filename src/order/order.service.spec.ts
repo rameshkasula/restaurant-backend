@@ -3,6 +3,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { OrderService } from './order.service';
 import { Order } from './schemas/order.schema';
 import { MenuItem } from '../menu-item/schemas/menu-item.schema';
+import { RedisService } from '../redis/redis.service';
 import dayjs from 'dayjs';
 
 describe('OrderService', () => {
@@ -56,6 +57,16 @@ describe('OrderService', () => {
             updateOne: jest.fn().mockReturnValue({
               exec: jest.fn().mockResolvedValue(null),
             }),
+          },
+        },
+        {
+          provide: RedisService,
+          useValue: {
+            getOrSet: jest.fn(
+              (_key: string, _ttl: number, fn: () => Promise<any>) => fn(),
+            ),
+            del: jest.fn().mockResolvedValue(undefined),
+            delByPattern: jest.fn().mockResolvedValue(undefined),
           },
         },
       ],

@@ -3,6 +3,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { OrganizationService } from './organization.service';
 import { getModelToken } from '@nestjs/mongoose';
 import { Organization } from './schemas/organization.schema';
+import { PlansService } from '../plans/plans.service';
+import { RedisService } from '../redis/redis.service';
 import { NotFoundException } from '@nestjs/common';
 
 const mockOrganization = (
@@ -56,6 +58,22 @@ describe('OrganizationService', () => {
         {
           provide: getModelToken(Organization.name),
           useValue: mockModelFactory,
+        },
+        {
+          provide: PlansService,
+          useValue: {
+            findOne: jest.fn().mockResolvedValue({ _id: 'plan-1' }),
+          },
+        },
+        {
+          provide: RedisService,
+          useValue: {
+            getOrSet: jest.fn(
+              (_key: string, _ttl: number, fn: () => Promise<any>) => fn(),
+            ),
+            del: jest.fn().mockResolvedValue(undefined),
+            delByPattern: jest.fn().mockResolvedValue(undefined),
+          },
         },
       ],
     }).compile();

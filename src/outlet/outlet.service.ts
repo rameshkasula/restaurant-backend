@@ -14,6 +14,12 @@ import { OrganizationService } from '../organization/organization.service';
 import { PlansService } from '../plans/plans.service';
 import { toPlainObject } from '../utils/mongoose.util';
 import { OutletStatus } from './enums/outlet-status.enum';
+import { RedisService } from '../redis/redis.service';
+import {
+  CACHE_PREFIX,
+  CACHE_TTL,
+  buildCacheKey,
+} from '../redis/redis.constants';
 
 @Injectable()
 export class OutletService {
@@ -22,7 +28,15 @@ export class OutletService {
     private readonly outletModel: Model<OutletDocument>,
     private readonly organizationService: OrganizationService,
     private readonly plansService: PlansService,
+    private readonly redisService: RedisService,
   ) {}
+
+  private async invalidateCache(): Promise<void> {
+    await Promise.all([
+      this.redisService.delByPattern(`${CACHE_PREFIX.OUTLETS}:*`),
+      this.redisService.delByPattern(`${CACHE_PREFIX.AUTH_PROFILE}:*`),
+    ]);
+  }
 
   async create(createOutletDto: CreateOutletDto): Promise<any> {
     if (createOutletDto.organizationId) {
@@ -46,6 +60,7 @@ export class OutletService {
     });
 
     const saved = await newOutlet.save();
+    await this.invalidateCache();
     return toPlainObject(saved);
   }
 
@@ -69,39 +84,60 @@ export class OutletService {
       effectiveSkip = (effectivePage - 1) * effectiveLimit;
     }
 
-    const [outlets, total] = await Promise.all([
-      this.outletModel
-        .find(query)
-        .skip(effectiveSkip)
-        .limit(effectiveLimit)
-        .populate('organizationId')
-        .lean()
-        .exec(),
-      this.outletModel.countDocuments(query).exec(),
-    ]);
+    const cacheKey = buildCacheKey(
+      CACHE_PREFIX.OUTLETS,
+      'list',
+      includeDeleted,
+      effectivePage,
+      effectiveLimit,
+      effectiveSkip,
+    );
 
-    return {
-      data: toPlainObject(outlets),
-      pagination: {
-        total,
-        page: effectivePage,
-        limit: effectiveLimit,
-        skip: effectiveSkip,
-        totalPages: Math.ceil(total / effectiveLimit),
-      },
-    };
+    return this.redisService.getOrSet(cacheKey, CACHE_TTL.OUTLETS, async () => {
+      const [outlets, total] = await Promise.all([
+        this.outletModel
+          .find(query)
+          .skip(effectiveSkip)
+          .limit(effectiveLimit)
+          .populate('organizationId')
+          .lean()
+          .exec(),
+        this.outletModel.countDocuments(query).exec(),
+      ]);
+
+      return {
+        data: toPlainObject(outlets),
+        pagination: {
+          total,
+          page: effectivePage,
+          limit: effectiveLimit,
+          skip: effectiveSkip,
+          totalPages: Math.ceil(total / effectiveLimit),
+        },
+      };
+    });
   }
 
   async findOne(id: string, includeDeleted = false): Promise<any> {
     if (!isValidObjectId(id)) {
       throw new NotFoundException(`Outlet with ID ${id} not found`);
     }
-    const query = includeDeleted ? { _id: id } : { _id: id, isDeleted: false };
-    const outlet = await this.outletModel.findOne(query).lean().exec();
-    if (!outlet) {
-      throw new NotFoundException(`Outlet with ID ${id} not found`);
-    }
-    return toPlainObject(outlet);
+    const cacheKey = buildCacheKey(
+      CACHE_PREFIX.OUTLETS,
+      'id',
+      id,
+      includeDeleted,
+    );
+    return this.redisService.getOrSet(cacheKey, CACHE_TTL.OUTLETS, async () => {
+      const query = includeDeleted
+        ? { _id: id }
+        : { _id: id, isDeleted: false };
+      const outlet = await this.outletModel.findOne(query).lean().exec();
+      if (!outlet) {
+        throw new NotFoundException(`Outlet with ID ${id} not found`);
+      }
+      return toPlainObject(outlet);
+    });
   }
 
   async update(id: string, updateOutletDto: UpdateOutletDto): Promise<any> {
@@ -162,6 +198,7 @@ export class OutletService {
     if (!updated) {
       throw new NotFoundException(`Outlet with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(updated);
   }
 
@@ -185,12 +222,14 @@ export class OutletService {
     if (!updated) {
       throw new NotFoundException(`Outlet with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(updated);
   }
 
   async softDelete(id: string): Promise<{ message: string }> {
     await this.findOne(id); // Throws 404 if not found or already deleted
     await this.outletModel.findByIdAndUpdate(id, { isDeleted: true }).exec();
+    await this.invalidateCache();
     return { message: `Outlet with ID ${id} has been soft deleted` };
   }
 
@@ -206,6 +245,7 @@ export class OutletService {
     if (!restored) {
       throw new NotFoundException(`Outlet with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(restored);
   }
 }

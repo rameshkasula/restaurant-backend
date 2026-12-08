@@ -11,13 +11,24 @@ import { CreatePlanDto } from './dto/create-plan.dto';
 import { UpdatePlanDto } from './dto/update-plan.dto';
 import { PlanStatus } from './enums/plan-status.enum';
 import { toPlainObject } from '../utils/mongoose.util';
+import { RedisService } from '../redis/redis.service';
+import {
+  CACHE_PREFIX,
+  CACHE_TTL,
+  buildCacheKey,
+} from '../redis/redis.constants';
 
 @Injectable()
 export class PlansService {
   constructor(
     @InjectModel(Plan.name)
     private readonly planModel: Model<PlanDocument>,
+    private readonly redisService: RedisService,
   ) {}
+
+  private async invalidateCache(): Promise<void> {
+    await this.redisService.delByPattern(`${CACHE_PREFIX.PLANS}:*`);
+  }
 
   async create(createPlanDto: CreatePlanDto): Promise<any> {
     const plan = new this.planModel({
@@ -29,6 +40,7 @@ export class PlansService {
       status: createPlanDto.status,
     });
     const saved = await plan.save();
+    await this.invalidateCache();
     return toPlainObject(saved);
   }
 
@@ -43,38 +55,58 @@ export class PlansService {
     const effectivePage = !isNaN(page) && page > 0 ? page : 1;
     const effectiveSkip = (effectivePage - 1) * effectiveLimit;
 
-    const [plans, total] = await Promise.all([
-      this.planModel
-        .find(query)
-        .skip(effectiveSkip)
-        .limit(effectiveLimit)
-        .lean()
-        .exec(),
-      this.planModel.countDocuments(query).exec(),
-    ]);
+    const cacheKey = buildCacheKey(
+      CACHE_PREFIX.PLANS,
+      'list',
+      includeDeleted,
+      effectivePage,
+      effectiveLimit,
+    );
 
-    return {
-      data: toPlainObject(plans),
-      pagination: {
-        total,
-        page: effectivePage,
-        limit: effectiveLimit,
-        skip: effectiveSkip,
-        totalPages: Math.ceil(total / effectiveLimit),
-      },
-    };
+    return this.redisService.getOrSet(cacheKey, CACHE_TTL.PLANS, async () => {
+      const [plans, total] = await Promise.all([
+        this.planModel
+          .find(query)
+          .skip(effectiveSkip)
+          .limit(effectiveLimit)
+          .lean()
+          .exec(),
+        this.planModel.countDocuments(query).exec(),
+      ]);
+
+      return {
+        data: toPlainObject(plans),
+        pagination: {
+          total,
+          page: effectivePage,
+          limit: effectiveLimit,
+          skip: effectiveSkip,
+          totalPages: Math.ceil(total / effectiveLimit),
+        },
+      };
+    });
   }
 
   async findOne(id: string, includeDeleted = false): Promise<any> {
     if (!isValidObjectId(id)) {
       throw new NotFoundException(`Plan with ID ${id} not found`);
     }
-    const query = includeDeleted ? { _id: id } : { _id: id, isDeleted: false };
-    const plan = await this.planModel.findOne(query).lean().exec();
-    if (!plan) {
-      throw new NotFoundException(`Plan with ID ${id} not found`);
-    }
-    return toPlainObject(plan);
+    const cacheKey = buildCacheKey(
+      CACHE_PREFIX.PLANS,
+      'id',
+      id,
+      includeDeleted,
+    );
+    return this.redisService.getOrSet(cacheKey, CACHE_TTL.PLANS, async () => {
+      const query = includeDeleted
+        ? { _id: id }
+        : { _id: id, isDeleted: false };
+      const plan = await this.planModel.findOne(query).lean().exec();
+      if (!plan) {
+        throw new NotFoundException(`Plan with ID ${id} not found`);
+      }
+      return toPlainObject(plan);
+    });
   }
 
   async update(id: string, updatePlanDto: UpdatePlanDto): Promise<any> {
@@ -110,6 +142,7 @@ export class PlansService {
     if (!updated) {
       throw new NotFoundException(`Plan with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(updated);
   }
 
@@ -133,12 +166,14 @@ export class PlansService {
     if (!updated) {
       throw new NotFoundException(`Plan with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(updated);
   }
 
   async softDelete(id: string): Promise<{ message: string }> {
     await this.findOne(id); // throws 404 if already deleted
     await this.planModel.findByIdAndUpdate(id, { isDeleted: true }).exec();
+    await this.invalidateCache();
     return { message: `Plan with ID ${id} has been soft deleted` };
   }
 
@@ -158,6 +193,7 @@ export class PlansService {
     if (!restored) {
       throw new NotFoundException(`Plan with ID ${id} not found`);
     }
+    await this.invalidateCache();
     return toPlainObject(restored);
   }
 }
