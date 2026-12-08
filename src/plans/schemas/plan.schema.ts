@@ -8,14 +8,26 @@ export type PlanDocument = HydratedDocument<Plan>;
 
 @Schema({ timestamps: true, versionKey: false })
 export class Plan {
+  @Prop({ type: String, trim: true, lowercase: true, sparse: true, unique: true })
+  slug?: string;
+
   @Prop({ required: true, trim: true })
   name: string;
 
   @Prop({ type: String, default: null })
   description: string | null;
 
+  @Prop({ type: String, default: null })
+  badge: string | null;
+
   @Prop({ required: true, type: Number, min: 0 })
   price: number;
+
+  @Prop({ type: String, default: 'INR' })
+  currency: string;
+
+  @Prop({ type: String, default: '₹' })
+  currencySymbol: string;
 
   @Prop({
     type: String,
@@ -26,6 +38,18 @@ export class Plan {
 
   @Prop({ type: [String], default: [] })
   features: string[];
+
+  @Prop({ required: true, default: false })
+  isRecommended: boolean;
+
+  @Prop({ type: Number, default: 1 })
+  maxOutlets: number | null;
+
+  @Prop({ required: true, default: 0 })
+  displayOrder: number;
+
+  @Prop({ required: true, default: true })
+  isPublic: boolean;
 
   @Prop({ required: true, default: true })
   isActive: boolean;

@@ -10,6 +10,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { hashPassword } from '../utils/hash.util';
 import { RestaurantRequestSchema } from '../restaurant-request/schemas/restaurant-request.schema';
+import { PlanSchema } from '../plans/schemas/plan.schema';
+import { DEFAULT_LAUNCH_PLANS } from '../plans/constants/launch-pricing.constants';
 import * as dotenv from 'dotenv';
 
 dotenv.config();
@@ -39,6 +41,7 @@ async function runSeed() {
   const MenuItemModel = mongoose.model('MenuItem', MenuItemSchema);
   const OrderModel = mongoose.model('Order', OrderSchema);
   const RequestModel = mongoose.model('Request', RestaurantRequestSchema);
+  const PlanModel = mongoose.model('Plan', PlanSchema);
 
   // ── 3. Clear existing data ──────────────────────────────────────────────────
   console.log('Clearing existing data...');
@@ -48,7 +51,14 @@ async function runSeed() {
   await MenuItemModel.deleteMany({});
   await OrderModel.deleteMany({});
   await RequestModel.deleteMany({});
+  await PlanModel.deleteMany({});
   console.log('All collections cleared.');
+
+  // ── 4. Seed Default Launch Pricing Plans ────────────────────────────────────
+  console.log('Seeding launch pricing plans (Starter, Growth, Business)...');
+  await PlanModel.insertMany(
+    DEFAULT_LAUNCH_PLANS.map((plan) => ({ ...plan, isDeleted: false })),
+  );
 
   // ── 4. Seed Super Admin User ────────────────────────────────────────────────
   console.log('Seeding Super Admin user...');

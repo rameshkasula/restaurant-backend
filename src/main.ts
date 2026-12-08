@@ -104,6 +104,7 @@ async function bootstrap() {
     .addTag('Users')
     .addTag('Menu Items')
     .addTag('Orders')
+    .addTag('Pricing (Public)', 'Public launch pricing APIs for marketing site')
     .addTag('Plans', 'Subscription plans management')
     .build();
 

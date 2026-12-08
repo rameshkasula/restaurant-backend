@@ -11,6 +11,7 @@ describe('PlansService', () => {
 
   beforeEach(async () => {
     const mockQuery = (value: any) => ({
+      sort: jest.fn().mockReturnThis(),
       skip: jest.fn().mockReturnThis(),
       limit: jest.fn().mockReturnThis(),
       lean: jest.fn().mockReturnThis(),
@@ -40,6 +41,11 @@ describe('PlansService', () => {
       .fn()
       .mockReturnValue(
         mockQuery({ _id: '60d5ecb862d512a8a816174a', name: 'Pro+', isDeleted: false }),
+      );
+    planFactory.findOneAndUpdate = jest
+      .fn()
+      .mockImplementation((_filter: any, update: any) =>
+        mockQuery({ _id: '60d5ecb862d512a8a816174a', ...update.$set }),
       );
 
     mockPlanModel = planFactory;
@@ -101,5 +107,36 @@ describe('PlansService', () => {
     await service.softDelete(id);
 
     expect(mockRedisService.delByPattern).toHaveBeenCalledWith('plans:*');
+  });
+
+  it('getPublicPricing should fall back to default launch plans when DB is empty', async () => {
+    mockPlanModel.find.mockReturnValueOnce({
+      sort: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue([]),
+    });
+
+    const result = await service.getPublicPricing();
+
+    expect(mockRedisService.getOrSet).toHaveBeenCalledWith(
+      'plans:public:list',
+      1800,
+      expect.any(Function),
+    );
+    expect(result.meta.pricingUnit).toBe('Per restaurant outlet, excluding GST');
+    expect(result.plans.map((p) => p.slug)).toEqual([
+      'starter',
+      'growth',
+      'business',
+    ]);
+    expect(result.plans.map((p) => p.price)).toEqual([599, 999, 1999]);
+  });
+
+  it('seedDefaultPlans should upsert Starter, Growth, Business and invalidate cache', async () => {
+    const result = await service.seedDefaultPlans();
+
+    expect(mockPlanModel.findOneAndUpdate).toHaveBeenCalledTimes(3);
+    expect(mockRedisService.delByPattern).toHaveBeenCalledWith('plans:*');
+    expect(result.plans).toHaveLength(3);
   });
 });

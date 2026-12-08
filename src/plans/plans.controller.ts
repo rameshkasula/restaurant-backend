@@ -19,6 +19,14 @@ import { UpdatePlanDto } from './dto/update-plan.dto';
 export class PlansController {
   constructor(private readonly plansService: PlansService) {}
 
+  @Post('seed-defaults')
+  @ApiOperation({
+    summary: 'Seed or reset default launch pricing plans (Starter, Growth, Business)',
+  })
+  seedDefaults() {
+    return this.plansService.seedDefaultPlans();
+  }
+
   @Post()
   @ApiOperation({ summary: 'Create a new plan' })
   create(@Body() createPlanDto: CreatePlanDto) {
